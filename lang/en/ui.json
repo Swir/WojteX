@@ -277,6 +277,8 @@
   "ui.post.reply_attachments_skipped": "Your reply was published. You can add the files using the button below the post.",
   "ui.post.own_reaction": "You cannot react to your own post",
   "ui.post.quote": "Quote",
+  "ui.post.expand_quote": "Show long quote",
+  "ui.post.collapse_quote": "Collapse quote",
   "ui.post.quote_selection": "Quote selection",
   "ui.post.quote_source": "Post by :name",
   "ui.post.quote_too_long": "This quote would exceed the reply length limit.",

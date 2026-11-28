@@ -72,6 +72,11 @@
 .wx-thread-page .post-actions{margin-top:24px;gap:12px;flex-wrap:wrap}
 .wx-thread-page .post-actions-group{flex-wrap:wrap}
 .wx-thread-page .post-actions .subtle-button{font-size:13px;min-height:40px;padding:8px 10px}
+.post-body .wx-long-quote { margin: 15px 0; border-inline-start: 3px solid var(--accent); border-radius: 0 8px 8px 0; background: var(--accent-soft); }
+.wx-long-quote summary { min-height: 44px; padding: 10px 16px; color: var(--accent); cursor: pointer; user-select: none; }
+.wx-long-quote summary:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.post-body .wx-long-quote > blockquote { margin: 0; padding-top: 0; border: 0; background: transparent; }
+.wx-long-quote:not([open]) .wx-long-quote-collapse, .wx-long-quote[open] .wx-long-quote-expand { display: none; }
 .wx-thread-page .reaction-button{min-height:38px;min-width:50px;font-size:13px}
 .wx-thread-page .reply-panel{padding:26px 32px;scroll-margin-top:20px}
 .wx-thread-page .reply-header h3{font-size:18px}
