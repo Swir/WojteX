@@ -121,29 +121,39 @@ class ForumController extends Controller
 
     public function searchPosts(Request $request, int $id)
     {
-        $data = $request->validate(['q' => 'required|string|min:2|max:150', 'page' => 'nullable|integer|min:1|max:100000']);
-        $term = trim($data['q']);
+        $data = $request->validate([
+            'q' => 'required_without:author|nullable|string|min:2|max:150',
+            'author' => 'nullable|string|min:2|max:50',
+            'page' => 'nullable|integer|min:1|max:100000',
+        ]);
+        $term = isset($data['q']) ? trim($data['q']) : null;
+        $author = isset($data['author']) ? trim($data['author']) : null;
         $visible = Forum::visibleThreads($request->user())->where('t.id', $id);
         abort_unless($visible->exists(), 404, __('server.thread_unavailable'));
 
-        $posts = DB::table('posts')->whereIn('posts.thread_id', $visible->select('t.id'));
-        $page = ThreadSearchQuery::applyPostBody($posts, $term)->orderBy('posts.id')
-            ->simplePaginate(10, ['posts.id', 'posts.body', 'posts.created_at'], 'page', $data['page'] ?? 1);
+        $posts = DB::table('posts')->whereIn('posts.thread_id', $visible->select('t.id'))
+            ->join('users as post_author', 'post_author.id', '=', 'posts.user_id');
+        if ($term !== null) ThreadSearchQuery::applyPostBody($posts, $term);
+        if ($author !== null) ThreadSearchQuery::applyPostAuthor($posts, $author);
+        $page = $posts->orderBy('posts.id')->simplePaginate(
+            10, ['posts.id', 'posts.body', 'posts.created_at', 'post_author.name as author'], 'page', $data['page'] ?? 1
+        );
 
         return response()->json([
             'data' => $page->getCollection()->map(fn ($post) => [
                 'id' => (int) $post->id,
                 'excerpt' => $this->postSearchExcerpt($post->body, $term),
                 'created_at' => $post->created_at,
+                'author' => $post->author,
             ])->values(),
             'next_page' => $page->hasMorePages() ? $page->currentPage() + 1 : null,
         ]);
     }
 
-    private function postSearchExcerpt(string $body, string $term): string
+    private function postSearchExcerpt(string $body, ?string $term): string
     {
         $length = 220;
-        $position = mb_stripos($body, $term);
+        $position = $term === null ? false : mb_stripos($body, $term);
         $start = $position === false ? 0 : max(0, $position - 45);
         $excerpt = trim(preg_replace('/\s+/u', ' ', mb_substr($body, $start, $length)) ?? '');
 
