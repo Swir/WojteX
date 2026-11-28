@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Open an assistant reply draft in the discussion editor. The text is appended to any existing draft.
 - Check the assistant's connection to Ollama and verify that the configured model is installed directly from the admin panel.
 - Added an admin assistant that lists public topics waiting for replies and recent discussions. With a local Ollama model it summarizes public discussions, drafts replies and proposes forum moderation actions for administrator confirmation.
 

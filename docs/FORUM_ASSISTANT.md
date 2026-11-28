@@ -2,7 +2,7 @@
 
 Wejdź w **Administracja → Asystent AI**. Zakładka pokazuje publiczne tematy najdłużej czekające na odpowiedź oraz niedawno aktywne dyskusje. Z menu moderacji publicznego wątku możesz otworzyć Asystenta z wybranym tematem.
 
-Po podłączeniu lokalnego modelu przycisk **Przeanalizuj** prosi o streszczenie, uzasadnienie i opcjonalny szkic odpowiedzi. Asystent pokazuje liczbę przeanalizowanych wpisów. Model otrzymuje pierwszy wpis i maksymalnie pięć ostatnich odpowiedzi, do 720 znaków z każdego wpisu. Zaznaczony szkic można skopiować i edytować przed publikacją.
+Po podłączeniu lokalnego modelu przycisk **Przeanalizuj** prosi o streszczenie, uzasadnienie i opcjonalny szkic odpowiedzi. Asystent pokazuje liczbę przeanalizowanych wpisów. Model otrzymuje pierwszy wpis i maksymalnie pięć ostatnich odpowiedzi, do 720 znaków z każdego wpisu. Przycisk **Użyj w odpowiedzi** dopisuje tekst do szkicu w tej przeglądarce i otwiera edytor. Tekst można też skopiować.
 
 Jeśli Asystent proponuje przypięcie lub zamknięcie wątku, administrator może obejrzeć źródłową dyskusję i zatwierdzić zmianę. WojteX wykonuje zatwierdzoną zmianę przez standardową moderację i zapisuje ją w historii działań.
 

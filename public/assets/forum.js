@@ -762,6 +762,14 @@ function focusThreadPost(post) {
     post.scrollIntoView({block: 'start'});
 }
 
+function focusReplyEditor(field) {
+    if (!field) return;
+    setEditorPreview(field.closest('.editor'), false);
+    field.focus({preventScroll: true});
+    const behavior = window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth';
+    field.scrollIntoView({behavior, block: 'center'});
+}
+
 function followButtonContent(follow) {
     return icon('bell') + (follow ? tx('ui.follow.following') : tx('ui.follow.follow'));
 }
@@ -1338,6 +1346,7 @@ async function reviewAssistantTopic(form, id) {
             <a class="button button-ghost" href="#/thread/${Number(thread.id)}">${tx('ui.assistant.open_topic')}</a>
             ${review.draft ? `<label class="field wx-assistant-draft"><span>${tx('ui.assistant.draft')}</span>
                 <textarea rows="5" readonly>\n${e(review.draft)}</textarea></label>
+                <button type="button" class="button button-primary" data-action="assistant-use-draft" data-id="${Number(thread.id)}">${tx('ui.assistant.use_draft')}</button>
                 <button type="button" class="button button-secondary" data-action="assistant-copy">${tx('ui.assistant.copy')}</button>` : ''}`;
         result.hidden = false;
         $('h3', result).focus();
@@ -1346,6 +1355,30 @@ async function reviewAssistantTopic(form, id) {
     } finally {
         select.disabled = false;
         status.textContent = '';
+    }
+}
+
+async function useAssistantDraft(button, id) {
+    const storage = window.WojtexDrafts;
+    const key = storage?.keyFor(state.user, id);
+    if (!key) throw new Error(tr('ui.drafts.unavailable'));
+    const text = $('textarea', button.closest('[data-assistant-result]')).value;
+    const {raw, draft} = storage.read(key);
+    const body = draft?.body ? draft.body + '\n\n' + text : text;
+    if (body.length > editorBodyLimit) throw new Error(tr('ui.assistant.draft_too_long'));
+    const saved = storage.write(key, {body}, raw);
+    if (saved.status !== 'saved') {
+        throw new Error(tr(saved.status === 'conflict' ? 'ui.assistant.draft_conflict' : 'ui.drafts.unavailable'));
+    }
+
+    history.pushState(null, '', `#/thread/${id}`);
+    const viewToken = state.viewToken + 1;
+    await navigate();
+    if (state.viewToken !== viewToken) return;
+    const field = $('#reply-panel textarea');
+    if (field) {
+        field.setSelectionRange(field.value.length, field.value.length);
+        focusReplyEditor(field);
     }
 }
 
@@ -2593,7 +2626,7 @@ case 'wrap-code': {
 }
 case 'react':if(ensureAuth()){const r=await request(`/api/posts/${id}/reaction`,{method:'POST'});button.classList.toggle('active',r.reacted);button.setAttribute('aria-pressed',String(r.reacted));button.innerHTML=icon('heart')+`<span>${count(r.reactions_count)}</span>`;await refreshRankings();}break;
 case 'quote':quotePost(button,id,event.detail > 0);break;
-case 'focus-reply':if(ensureAuth()){const field=$('#reply-panel textarea');if(field){setEditorPreview(field.closest('.editor'),false);field.focus({preventScroll:true});field.scrollIntoView({behavior:window.matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth',block:'center'});}}break;
+case 'focus-reply':if(ensureAuth())focusReplyEditor($('#reply-panel textarea'));break;
 case 'edit-post':editPostModal(id);break;
 case 'refresh-edit-source':await refreshEditSource(button);break;
 case 'attach-post':attachmentModal(id);break;
@@ -2621,6 +2654,7 @@ case 'reports-review':await request(`/api/admin/message-reports/${id}`,{method:'
 case 'assistant-retry':await loadAdminAssistant(button.closest('[data-assistant-overview]'));break;
 case 'assistant-model-check':await checkAssistantModel(button);break;
 case 'assistant-apply':confirmAssistantReview(button);break;
+case 'assistant-use-draft':await useAssistantDraft(button, id);break;
 case 'assistant-copy': {
     const field = $('textarea', button.closest('[data-assistant-result]'));
     if (await writeClipboardText(field.value)) toast(tr('ui.assistant.copied'));
