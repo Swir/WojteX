@@ -180,6 +180,102 @@ class ForumAssistantTest extends TestCase
         Http::assertNothingSent();
     }
 
+    public function test_briefing_measures_public_activity_and_sends_only_a_bounded_public_queue(): void
+    {
+        $admin = User::factory()->create(['role' => 'admin']);
+        $moderator = User::factory()->create(['role' => 'moderator']);
+        $public = $this->category('Public');
+        $private = $this->category('Private', true);
+        $this->topic($admin, $this->category('Private child', false, $private), 'Private discussion');
+        $old = $this->topic($admin, $public, 'Long wait');
+        DB::table('threads')->where('id', $old)->update(['created_at' => now()->subDays(8)]);
+        $locked = $this->topic($admin, $public, 'Closed already');
+        DB::table('threads')->where('id', $locked)->update(['is_locked' => true]);
+        $answered = $this->topic($admin, $public, 'Answered already');
+        $this->postBody($admin, $answered, 'A reply.');
+        for ($index = 1; $index <= 9; $index++) $this->topic($admin, $public, 'Public question '.$index);
+
+        $metrics = ['new_topics_7d' => 11, 'open_unanswered' => 10];
+        $priority = ['topic_id' => $old, 'reason' => 'This topic has waited the longest.'];
+        Http::fake([self::MODEL_URL => function (ModelRequest $request) use ($metrics, $priority, $old) {
+            $body = $request->data();
+            $this->assertArrayNotHasKey('tools', $body);
+            $context = json_decode($body['messages'][1]['content'], true, 512, JSON_THROW_ON_ERROR);
+            $this->assertSame($metrics, $context['metrics']);
+            $this->assertCount(8, $context['oldest_unanswered_topics']);
+            $this->assertSame(['id', 'title', 'created_at'], array_keys($context['oldest_unanswered_topics'][0]));
+            $this->assertSame($old, $context['oldest_unanswered_topics'][0]['id']);
+            $this->assertSame(
+                ['Long wait', ...array_map(fn ($index) => 'Public question '.$index, range(1, 7))],
+                array_column($context['oldest_unanswered_topics'], 'title')
+            );
+
+            return $this->briefingResponse([$priority]);
+        }]);
+
+        $url = self::OVERVIEW.'/briefing';
+        $this->postJson($url)->assertUnauthorized();
+        $this->actingAs($moderator)->postJson($url)->assertForbidden();
+        config(['forum_assistant.model' => '']);
+        $this->actingAs($admin)->getJson(self::OVERVIEW)->assertOk()
+            ->assertJsonPath('model', null)->assertJsonPath('metrics', $metrics)->assertJsonCount(8, 'unanswered');
+        $this->postJson($url)->assertServiceUnavailable();
+        Http::assertNothingSent();
+
+        config(['forum_assistant.model' => 'review-test:local']);
+        $this->postJson($url)->assertOk()->assertExactJson([
+            'metrics' => $metrics, 'briefing' => ['summary' => 'Public forum summary', 'priorities' => [
+                $priority + ['title' => 'Long wait'],
+            ]],
+        ]);
+        Http::assertSentCount(1);
+        $this->assertDatabaseHas('threads', ['id' => $old, 'is_pinned' => false, 'is_locked' => false]);
+        $this->assertDatabaseMissing('audit_logs', ['action' => 'thread.moderated']);
+    }
+
+    public function test_briefing_rejects_unknown_and_duplicate_topics_and_rechecks_access_and_visibility(): void
+    {
+        $admin = User::factory()->create(['role' => 'admin']);
+        $category = $this->category('Public');
+        $topic = $this->topic($admin, $category, 'Open question');
+        $priority = ['topic_id' => $topic, 'reason' => 'Worth reviewing.'];
+        $sequence = Http::sequence()->pushResponse($this->briefingResponse([['topic_id' => $topic + 1, 'reason' => 'Unknown.']]))
+            ->pushResponse($this->briefingResponse([$priority, $priority]));
+        Http::fake([self::MODEL_URL => function (ModelRequest $request) use ($sequence, $category, $admin, $priority) {
+            if (!$sequence->isEmpty()) return $sequence($request);
+            if (DB::table('categories')->where('id', $category)->value('is_private')) {
+                DB::table('users')->where('id', $admin->id)->update(['role' => 'moderator']);
+                return $this->briefingResponse([]);
+            }
+            DB::table('categories')->where('id', $category)->update(['is_private' => true]);
+            return $this->briefingResponse([$priority]);
+        }]);
+
+        $url = self::OVERVIEW.'/briefing';
+        $this->actingAs($admin)->postJson($url)->assertStatus(502)->assertJsonMissingPath('briefing');
+        $this->postJson($url)->assertStatus(502)->assertJsonMissingPath('briefing');
+        $this->postJson($url)->assertConflict()->assertDontSee('Open question')->assertJsonMissingPath('briefing');
+        $this->postJson($url)->assertForbidden()->assertJsonMissingPath('briefing');
+        Http::assertSentCount(4);
+    }
+
+    public function test_briefing_supports_an_empty_public_forum(): void
+    {
+        $admin = User::factory()->create(['role' => 'admin']);
+        Http::fake([self::MODEL_URL => $this->briefingResponse([])]);
+
+        $this->actingAs($admin)->postJson(self::OVERVIEW.'/briefing')->assertOk()
+            ->assertJsonPath('metrics.new_topics_7d', 0)->assertJsonPath('metrics.open_unanswered', 0)
+            ->assertJsonPath('briefing.priorities', []);
+    }
+
+    private function briefingResponse(array $priorities): \GuzzleHttp\Promise\PromiseInterface
+    {
+        return Http::response(['done' => true, 'message' => ['content' => json_encode([
+            'summary' => 'Public forum summary', 'priorities' => $priorities,
+        ], JSON_THROW_ON_ERROR)]]);
+    }
+
     private function reviewUrl(int $topic): string
     {
         return self::OVERVIEW.'/topics/'.$topic.'/review';

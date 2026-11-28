@@ -315,6 +315,17 @@
 .wx-assistant-connection { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; }
 .wx-assistant-connection .button { min-height: 44px; }
 .wx-assistant-connection .wx-assistant-help { margin: 0; }
+.wx-assistant-briefing { border: 1px solid var(--line); border-radius: 10px; padding: 16px; margin: 16px 0; }
+.wx-assistant-briefing > .button { min-height: 44px; }
+.wx-assistant-metrics { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr)); gap: 12px; margin: 12px 0; }
+.wx-assistant-metrics > div { background: var(--input); border-radius: 8px; padding: 10px 12px; }
+.wx-assistant-metrics dt { color: var(--muted); font-size: 13px; }
+.wx-assistant-metrics dd { margin: 0; font-size: 1.5rem; font-weight: 700; }
+.wx-assistant-briefing .wx-assistant-review { margin-bottom: 0; }
+.wx-assistant-briefing .wx-assistant-review h4:first-child { margin-top: 0; }
+.wx-assistant-priorities { margin: 0; padding-inline-start: 1.5em; }
+.wx-assistant-priorities .button { max-width: 100%; margin: 0; text-align: start; white-space: normal; overflow-wrap: anywhere; }
+.wx-assistant-priorities p { margin: 0 0 8px; }
 .wx-assistant-topic-search { margin-top: 12px; }
 .wx-assistant-topic-search summary { padding: 10px 0; min-height: 44px; color: var(--accent); cursor: pointer; }
 .wx-assistant-topic-choice { width: 100%; border: 0; background: transparent; color: var(--text); text-align: start; }

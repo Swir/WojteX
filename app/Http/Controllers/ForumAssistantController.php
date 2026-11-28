@@ -16,20 +16,46 @@ final class ForumAssistantController extends Controller
     public function index(Request $request, ForumAssistant $assistant)
     {
         $data = $request->validate(['topic' => 'nullable|integer|min:1']);
-        $topics = $this->publicTopics()
-            ->select('t.id', 't.title', 't.is_locked', 't.is_pinned', 't.created_at', 't.updated_at', 'category.name as category');
-        $unanswered = (clone $topics)->where('t.is_locked', false)
-            ->whereRaw('(SELECT COUNT(*) FROM posts WHERE posts.thread_id = t.id) = 1')
-            ->orderBy('t.created_at')->orderBy('t.id')->limit(8)->get();
+        $topics = $this->publicTopics();
+        $snapshot = $this->snapshot($topics);
         $recent = (clone $topics)->orderByDesc('t.updated_at')->orderByDesc('t.id')->limit(8)->get();
         $selected = isset($data['topic']) ? $topics->where('t.id', $data['topic'])->first() : null;
 
         return response()->json([
             'model' => $assistant->model(),
-            'unanswered' => $unanswered->map($this->threadData(...)),
+            'metrics' => $snapshot['metrics'],
+            'unanswered' => $snapshot['unanswered'],
             'recent' => $recent->map($this->threadData(...)),
             'selected' => $selected ? $this->threadData($selected) : null,
         ])->header('Cache-Control', 'private, no-store');
+    }
+
+    public function briefing(Request $request, ForumAssistant $assistant)
+    {
+        $actor = (int) $request->user()->id;
+        [$model, $snapshot] = AdminAccess::whileAuthorized($actor, fn (): array => [
+            $this->requiredModel($assistant), $this->snapshot($this->publicTopics()),
+        ]);
+        $topics = array_column($snapshot['unanswered'], null, 'id');
+        $briefing = $this->runInference(fn () => $assistant->briefing(
+            $model, $snapshot['metrics'], $snapshot['unanswered'], app()->getLocale()
+        ));
+
+        return AdminAccess::whileAuthorized($actor, function () use ($topics, $snapshot, $briefing) {
+            if ($topics && $this->unansweredTopics($this->publicTopics())->whereIn('t.id', array_keys($topics))->count() !== count($topics)) {
+                abort(response()->json(['message' => __('server.assistant_briefing_stale')], 409));
+            }
+
+            return response()->json([
+                'metrics' => $snapshot['metrics'],
+                'briefing' => [
+                    'summary' => $briefing['summary'],
+                    'priorities' => array_map(static fn (array $priority) => $priority + [
+                        'title' => $topics[$priority['topic_id']]['title'],
+                    ], $briefing['priorities']),
+                ],
+            ])->header('Cache-Control', 'private, no-store');
+        });
     }
 
     public function searchTopics(Request $request)
@@ -37,7 +63,7 @@ final class ForumAssistantController extends Controller
         $data = $request->validate(['q' => 'required|string|min:2|max:150']);
         $topics = ThreadSearchQuery::applyTitle($this->publicTopics(), $data['q'])
             ->orderByDesc('t.updated_at')->orderByDesc('t.id')->limit(12)
-            ->get(['t.id', 't.title', 'category.name as category']);
+            ->select('t.id', 't.title', 'category.name as category')->get();
 
         return response()->json(['data' => $topics->map(static fn ($topic) => [
             'id' => (int) $topic->id, 'title' => $topic->title, 'category' => $topic->category,
@@ -49,8 +75,7 @@ final class ForumAssistantController extends Controller
         $actor = (int) $request->user()->id;
         [$thread, $sample, $total, $model] = AdminAccess::whileAuthorized($actor, function () use ($assistant, $id): array {
             $thread = $this->threadData($this->publicTopic($id));
-            $model = $assistant->model();
-            if ($model === null) abort(response()->json(['message' => __('server.assistant_not_configured')], 503));
+            $model = $this->requiredModel($assistant);
 
             $posts = DB::table('posts')->where('thread_id', $id);
             $total = $posts->count();
@@ -62,11 +87,9 @@ final class ForumAssistantController extends Controller
             return [$thread, $sample->all(), $total, $model];
         });
 
-        // Inference can take seconds. Keep it outside the administrator lock.
-        $review = Cache::lock('forum-assistant:review', 100)->get(
+        $review = $this->runInference(
             fn () => $assistant->review($model, $thread, $sample, $total, app()->getLocale())
         );
-        if ($review === false) abort(response()->json(['message' => __('server.assistant_busy')], 429));
 
         $current = AdminAccess::whileAuthorized($actor, fn () => $this->threadData($this->publicTopic($id)));
         if (($review['action'] === 'pin' && $current['is_pinned']) || ($review['action'] === 'lock' && $current['is_locked'])) {
@@ -97,7 +120,44 @@ final class ForumAssistantController extends Controller
 
     private function publicTopics(): Builder
     {
-        return ForumService::visibleThreads(null)->join('categories as category', 'category.id', '=', 't.category_id');
+        return ForumService::visibleThreads(null)
+            ->join('categories as category', 'category.id', '=', 't.category_id')
+            ->select('t.id', 't.title', 't.is_locked', 't.is_pinned', 't.created_at', 't.updated_at', 'category.name as category');
+    }
+
+    private function snapshot(Builder $topics): array
+    {
+        $unanswered = $this->unansweredTopics($topics);
+
+        return [
+            'metrics' => [
+                'new_topics_7d' => (clone $topics)->where('t.created_at', '>=', now()->subDays(7))->count(),
+                'open_unanswered' => $unanswered->count(),
+            ],
+            'unanswered' => $unanswered->orderBy('t.created_at')->orderBy('t.id')->limit(8)->get()
+                ->map($this->threadData(...))->all(),
+        ];
+    }
+
+    private function unansweredTopics(Builder $topics): Builder
+    {
+        return (clone $topics)->where('t.is_locked', false)
+            ->whereRaw('(SELECT COUNT(*) FROM posts WHERE posts.thread_id = t.id) = 1');
+    }
+
+    private function requiredModel(ForumAssistant $assistant): string
+    {
+        return $assistant->model()
+            ?? abort(response()->json(['message' => __('server.assistant_not_configured')], 503));
+    }
+
+    private function runInference(\Closure $generate): array
+    {
+        // Inference can take seconds. Keep it outside the administrator lock.
+        $result = Cache::lock('forum-assistant:review', 100)->get($generate);
+        if ($result === false) abort(response()->json(['message' => __('server.assistant_busy')], 429));
+
+        return $result;
     }
 
     private function threadData(object $thread): array
