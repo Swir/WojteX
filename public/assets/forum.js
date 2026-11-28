@@ -1258,6 +1258,7 @@ function renderAdminView() {
 }
 
 const assistantReviews = new WeakMap();
+const assistantBriefings = new WeakMap();
 const assistantActions = {pin: {field: 'is_pinned', label: 'ui.assistant.pin'}, lock: {field: 'is_locked', label: 'ui.assistant.lock'}};
 
 function adminAssistant() {
@@ -1354,7 +1355,9 @@ async function generateAssistantBriefing(button) {
                 <ol class="wx-assistant-priorities">${briefing.priorities.map(priority => `<li>
                     <button type="button" class="button button-ghost" data-action="assistant-topic-select" data-id="${Number(priority.topic_id)}"><strong>${e(priority.title)}</strong></button>
                     <p class="wx-assistant-text">${e(priority.reason)}</p>
-                </li>`).join('')}</ol>` : ''}`;
+                </li>`).join('')}</ol>` : ''}
+            <button type="button" class="button button-secondary" data-action="assistant-copy-briefing">${tx('ui.assistant.copy_briefing')}</button>`;
+        assistantBriefings.set(result, {metrics, briefing});
         result.hidden = false;
         $('h4', result).focus();
     } catch (error) {
@@ -1362,6 +1365,40 @@ async function generateAssistantBriefing(button) {
     } finally {
         status.textContent = '';
     }
+}
+
+async function copyAssistantBriefing(button) {
+    const result = button.closest('[data-assistant-briefing-result]');
+    const data = assistantBriefings.get(result);
+    if (!data) return;
+    const {metrics, briefing} = data;
+    const sections = [
+        tr('ui.assistant.briefing'),
+        [
+            `${tr('ui.assistant.new_topics')} · ${count(metrics.new_topics_7d)}`,
+            `${tr('ui.assistant.open_unanswered')} · ${count(metrics.open_unanswered)}`,
+        ].join('\n'),
+        tr('ui.assistant.briefing_summary') + '\n' + briefing.summary,
+    ];
+    if (briefing.priorities.length) {
+        const priorities = briefing.priorities.map((priority, index) => {
+            const url = location.origin + location.pathname + '#/thread/' + Number(priority.topic_id);
+            return `${count(index + 1)}. ${priority.title}\n${priority.reason}\n${url}`;
+        });
+        sections.push(tr('ui.assistant.briefing_priorities') + '\n\n' + priorities.join('\n\n'));
+    }
+    const text = sections.join('\n\n');
+    const copied = await writeClipboardText(text);
+    if (!button.isConnected || result.hidden) return;
+    if (copied) {
+        toast(tr('ui.assistant.briefing_copied'));
+        return;
+    }
+    modal(tr('ui.assistant.copy_briefing'), tr('ui.assistant.copy_selected'),
+        `<label class="field"><span>${tx('ui.assistant.briefing')}</span><textarea rows="8" readonly>\n${e(text)}</textarea></label>`);
+    const field = $('textarea', dialog);
+    field.focus();
+    field.select();
 }
 
 async function checkAssistantModel(button) {
@@ -2864,6 +2901,7 @@ case 'reports-page':state.reportPage=Number(button.dataset.page);await refreshRe
 case 'reports-review':await request(`/api/admin/message-reports/${id}`,{method:'PATCH',body:{status:button.dataset.status}});await refreshReports();renderAdminView();toast(tr('ui.reports.review_saved'));break;
 case 'assistant-retry':await loadAdminAssistant(button.closest('[data-assistant-overview]'));break;
 case 'assistant-briefing':await generateAssistantBriefing(button);break;
+case 'assistant-copy-briefing':await copyAssistantBriefing(button);break;
 case 'assistant-model-check':await checkAssistantModel(button);break;
 case 'assistant-topic-select':selectAssistantTopic(button);break;
 case 'assistant-apply':confirmAssistantReview(button);break;
