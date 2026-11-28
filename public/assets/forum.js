@@ -1903,6 +1903,14 @@ function openThreadPostSearch() {
     </form>`, true, 'search');
 }
 
+function highlightSearchText(text, term) {
+    const value = String(text ?? '');
+    if (!term) return e(value);
+    const literal = term.replace(/[.*+?^$(){}|[\]\\]/g, '\\$&');
+    return value.split(new RegExp('(' + literal + ')', 'iu'))
+        .map((part, index) => index % 2 ? '<mark>' + e(part) + '</mark>' : e(part)).join('');
+}
+
 async function loadThreadPostSearch(form, {term, author}, page = 1) {
     const requestId = new AbortController();
     threadPostSearchRequest?.abort();
@@ -1926,10 +1934,13 @@ async function loadThreadPostSearch(form, {term, author}, page = 1) {
         const result = await request(`/api/threads/${id}/posts/search?${query}`, {signal: requestId.signal});
         if (requestId.signal.aborted || !form.isConnected || !dialog.open) return;
         const previous = list.children.length;
-        list.insertAdjacentHTML('beforeend', result.data.map(post => `<li>
-            <a class="wx-search-result" href="#/thread/${id}?post=${Number(post.id)}" data-action="thread-post-search-result" data-id="${Number(post.id)}">
-                ${icon('message')}<span><strong>${e(post.excerpt)}</strong><small>${e([post.author, dateTitle(post.created_at)].filter(Boolean).join(' · '))}</small></span>${icon('arrow-up-right')}
-            </a></li>`).join(''));
+        const excerptTerm = term.replace(/\s+/gu, ' ');
+        list.insertAdjacentHTML('beforeend', result.data.map(post => {
+            const metadata = [highlightSearchText(post.author, author), e(dateTitle(post.created_at))].filter(Boolean).join(' · ');
+            return `<li><a class="wx-search-result" href="#/thread/${id}?post=${Number(post.id)}" data-action="thread-post-search-result" data-id="${Number(post.id)}">
+                ${icon('message')}<span><strong>${highlightSearchText(post.excerpt, excerptTerm)}</strong><small>${metadata}</small></span>${icon('arrow-up-right')}
+            </a></li>`;
+        }).join(''));
         const shown = list.children.length;
         const description = term && author ? tr('ui.thread_search.filters', {query: term, author}) : term || author;
         status.textContent = shown ? tr('ui.thread_search.results', {query: description, count: counted(shown, 'posts')})

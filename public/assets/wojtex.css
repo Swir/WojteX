@@ -419,6 +419,7 @@
 .wx-search-result:hover, .wx-search-result:focus-visible { background: var(--accent-soft); }
 .wx-search-result .icon, .wx-search-result small { color: var(--muted); }
 .wx-search-result strong, .wx-search-result small { display: block; overflow-wrap: anywhere; }
+.wx-thread-search-results mark { color: var(--text); background: color-mix(in srgb, var(--accent) 28%, var(--input)); border-radius: 3px; }
 .wx-search-status { margin: 4px 0; color: var(--muted); }
 .wx-search-status:empty { display: none; }
 .wx-thread-search-controls { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 8px; }
