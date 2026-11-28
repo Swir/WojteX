@@ -4,6 +4,8 @@ Wejdź w **Administracja → Asystent AI**. Zakładka pokazuje publiczne tematy 
 
 **Przegląd publicznego forum** pokazuje liczbę tematów rozpoczętych w ostatnich siedmiu dniach i bieżącą liczbę otwartych tematów bez odpowiedzi. Przycisk **Przygotuj raport AI** wysyła te liczby oraz identyfikatory, tytuły i daty założenia maksymalnie ośmiu najstarszych tematów z kolejki. Raport może wskazać do trzech tematów do sprawdzenia wraz z uzasadnieniem. Kliknij tytuł w raporcie, aby wybrać dyskusję do analizy.
 
+Przycisk **Kopiuj raport** kopiuje liczniki, podsumowanie i uzasadnienia wraz z bezpośrednimi linkami do dyskusji. Jeśli przeglądarka blokuje dostęp do schowka, WojteX zaznaczy tekst raportu do ręcznego skopiowania.
+
 Po podłączeniu lokalnego modelu przycisk **Przeanalizuj** prosi o streszczenie, uzasadnienie i opcjonalny szkic odpowiedzi. Asystent pokazuje liczbę przeanalizowanych wpisów. Model otrzymuje pierwszy wpis i maksymalnie pięć ostatnich odpowiedzi, do 720 znaków z każdego wpisu. Przycisk **Użyj w odpowiedzi** dopisuje tekst do szkicu w tej przeglądarce i otwiera edytor. Tekst można też skopiować.
 
 Jeśli Asystent proponuje przypięcie lub zamknięcie wątku, administrator może obejrzeć źródłową dyskusję i zatwierdzić zmianę. WojteX wykonuje zatwierdzoną zmianę przez standardową moderację i zapisuje ją w historii działań.

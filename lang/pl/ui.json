@@ -558,6 +558,8 @@
   "ui.assistant.generating_briefing": "Model przygotowuje raport…",
   "ui.assistant.briefing_summary": "Podsumowanie AI",
   "ui.assistant.briefing_priorities": "Tematy do sprawdzenia w pierwszej kolejności",
+  "ui.assistant.copy_briefing": "Kopiuj raport",
+  "ui.assistant.briefing_copied": "Raport AI skopiowano.",
   "ui.assistant.model": "Model Ollama w konfiguracji serwera: :model",
   "ui.assistant.check": "Sprawdź połączenie z Ollamą",
   "ui.assistant.checking": "Sprawdzanie połączenia…",

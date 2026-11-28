@@ -558,6 +558,8 @@
   "ui.assistant.generating_briefing": "The model is preparing the briefing…",
   "ui.assistant.briefing_summary": "AI summary",
   "ui.assistant.briefing_priorities": "Topics to review first",
+  "ui.assistant.copy_briefing": "Copy briefing",
+  "ui.assistant.briefing_copied": "AI briefing copied.",
   "ui.assistant.model": "Ollama model configured on this server: :model",
   "ui.assistant.check": "Check Ollama connection",
   "ui.assistant.checking": "Checking the connection…",
