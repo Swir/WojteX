@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Pause an attachment batch after the current file and resume the files still in the queue.
 - Show the newest or oldest matching posts first when searching within a discussion.
 - Copy the AI briefing as plain text with activity counts, priorities and direct links to the discussions.
 - Reopen or clear recent full searches from the quick-search dialog, with separate browser history for each account and guests.
