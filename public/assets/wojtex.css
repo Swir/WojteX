@@ -307,6 +307,9 @@
 .wx-topic-sort .topic-tab:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
 .wx-assistant-help { color: var(--muted); font-size: 13px; margin: 8px 0; }
 .wx-assistant-help:empty { display: none; }
+.wx-assistant-connection { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; }
+.wx-assistant-connection .button { min-height: 44px; }
+.wx-assistant-connection .wx-assistant-help { margin: 0; }
 .wx-assistant-form { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 8px; margin: 16px 0; }
 .wx-assistant-form .field { flex: 1 1 15rem; min-width: 0; margin: 0; }
 .wx-assistant-form :is(select, .button) { min-height: 44px; }

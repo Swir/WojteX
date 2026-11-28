@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Check the assistant's connection to Ollama and verify that the configured model is installed directly from the admin panel.
 - Added an admin assistant that lists public topics waiting for replies and recent discussions. With a local Ollama model it summarizes public discussions, drafts replies and proposes forum moderation actions for administrator confirmation.
 
 ## 0.1.0-beta.2 — 2026-11-28

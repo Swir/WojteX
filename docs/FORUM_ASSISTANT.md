@@ -18,4 +18,6 @@ WOJTEX_AI_PORT=11434
 WOJTEX_AI_TIMEOUT=25
 ```
 
+W zakładce Asystenta kliknij **Sprawdź połączenie z Ollamą**. Test odczytuje listę modeli, dzięki czemu odróżnia problem z połączeniem od braku wybranego modelu. [Lista modeli Ollamy](https://docs.ollama.com/api/tags)
+
 Zakładka i kolejki działają przy pustym `WOJTEX_AI_MODEL`. Analiza wymaga działającej Ollamy i pobranego modelu. Przy wolniejszym sprzęcie dostosuj limit odpowiedzi do czasu, jaki serwer WWW może czekać na PHP. PHP łączy się z modelem przez adres pętli zwrotnej i wysyła wyłącznie próbkę treści z publicznego tematu.

@@ -120,6 +120,38 @@ class ForumAssistantTest extends TestCase
         Http::assertNothingSent();
     }
 
+    public function test_model_check_distinguishes_connectivity_and_model_installation_for_admins(): void
+    {
+        $admin = User::factory()->create(['role' => 'admin']);
+        $moderator = User::factory()->create(['role' => 'moderator']);
+        $url = self::OVERVIEW.'/model';
+        $tags = 'http://127.0.0.1:11434/api/tags';
+        Http::fake([$tags => Http::sequence()
+            ->push(['models' => [['name' => 'review-test:latest'], ['name' => 'another:local']]])
+            ->push(['models' => [['model' => 'review-test:smaller']]])
+            ->push([], 503)]);
+
+        $this->getJson($url)->assertUnauthorized();
+        $this->actingAs($moderator)->getJson($url)->assertForbidden();
+        Http::assertNothingSent();
+
+        config(['forum_assistant.model' => 'registry.ollama.ai/library/review-test']);
+        $this->actingAs($admin)->getJson($url)->assertOk()->assertExactJson(['status' => 'ready']);
+        $this->getJson($url)->assertOk()->assertExactJson(['status' => 'missing']);
+        $this->getJson($url)->assertOk()->assertExactJson(['status' => 'unreachable']);
+        config(['forum_assistant.port' => 65536]);
+        $this->getJson($url)->assertOk()->assertExactJson(['status' => 'invalid_port']);
+        config(['forum_assistant.model' => '']);
+        $this->getJson($url)->assertOk()->assertExactJson(['status' => 'unconfigured']);
+
+        Http::assertSentCount(3);
+        foreach (Http::recorded() as [$request]) {
+            $this->assertSame($tags, $request->url());
+            $this->assertSame('GET', $request->method());
+            $this->assertSame('', $request->body());
+        }
+    }
+
     private function reviewUrl(int $topic): string
     {
         return self::OVERVIEW.'/topics/'.$topic.'/review';
