@@ -27,6 +27,7 @@ use Illuminate\Support\Str;
 class ForumController extends Controller
 {
     private const POSTS_PER_PAGE = 40;
+    private const MAX_THREAD_PAGE = 100000;
 
     public function bootstrap(Request $request)
     {
@@ -190,8 +191,9 @@ class ForumController extends Controller
     public function show(Request $request,int $id)
     {
         $data = $request->validate([
-            'page' => 'nullable|integer|min:1|max:100000',
+            'page' => 'nullable|integer|min:1|max:'.self::MAX_THREAD_PAGE,
             'post' => 'nullable|integer|min:1',
+            'number' => 'nullable|integer|min:1|max:'.(self::POSTS_PER_PAGE * self::MAX_THREAD_PAGE),
             'unread' => 'nullable|boolean',
             'latest' => 'nullable|boolean',
         ]);
@@ -201,7 +203,14 @@ class ForumController extends Controller
         $postId = isset($data['post']) ? (int) $data['post']
             : ($request->boolean('unread') ? ($follow['first_unread_post_id'] ?? null) : null);
         $query = DB::table('posts')->where('thread_id', $id)->orderBy('id');
-        if ($postId === null && $request->boolean('latest')) {
+        if (isset($data['number']) && !isset($data['post'])) {
+            $position = (int) $data['number'] - 1;
+            $page = intdiv($position, self::POSTS_PER_PAGE) + 1;
+            $posts = $query->paginate(self::POSTS_PER_PAGE, ['*'], 'page', $page);
+            $target = $posts->getCollection()->get($position % self::POSTS_PER_PAGE);
+            abort_unless($target, 404, __('server.post_unavailable'));
+            $postId = (int) $target->id;
+        } elseif ($postId === null && $request->boolean('latest')) {
             $posts = $this->latestPostsPage($query);
             $latest = $posts->getCollection()->last();
             $postId = $latest ? (int) $latest->id : null;

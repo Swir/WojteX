@@ -272,7 +272,7 @@ async function navigate() {
     view.setAttribute('aria-busy', 'true');
     content.innerHTML = loading();
     if (quickSearchDialog.open) quickSearchDialog.close();
-    if (dialog.open && $('[data-form="thread-post-search"], [data-form="thread-attachments"]', dialog)) closeDialog();
+    if (dialog.open && $('[data-form="thread-post-search"], [data-form="thread-attachments"], [data-form="post-jump"]', dialog)) closeDialog();
     $('#workspace-grid').classList.toggle('chat-view', route.name === 'chat');
     try {
         if (route.name === 'following' && pendingRead) {
@@ -688,7 +688,7 @@ function pagination(current, last, total, label = 'topics') {
 
 function goToPage(page) {
     const next = {page};
-    if (state.route?.name === 'thread') Object.assign(next, {post: null, unread: null, latest: null});
+    if (state.route?.name === 'thread') Object.assign(next, {post: null, number: null, unread: null, latest: null});
     $('#main-content').focus({preventScroll: true});
     updateRouteQuery(next);
     const behavior = window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth';
@@ -697,12 +697,14 @@ function goToPage(page) {
 async function renderThread(id,token){
     const query = new URLSearchParams();
     const targetPost = state.route.query.get('post');
+    const targetNumber = state.route.query.get('number');
     const unread = state.route.query.get('unread') === '1';
     const latest = state.route.query.get('latest') === '1';
     if (targetPost) query.set('post', targetPost);
+    if (targetNumber) query.set('number', targetNumber);
     if (unread) query.set('unread', '1');
     if (latest) query.set('latest', '1');
-    if ((!targetPost && !unread && !latest) || state.route.query.has('page')) query.set('page', state.threadPage);
+    if ((!targetPost && !targetNumber && !unread && !latest) || state.route.query.has('page')) query.set('page', state.threadPage);
     const r=await request(`/api/threads/${id}?${query}`);
     if(token!==state.viewToken)return;
     state.thread=r;
@@ -721,6 +723,7 @@ async function renderThread(id,token){
                 ${canReply?`<button class="button button-primary" data-action="focus-reply">${icon('message')}${tx('ui.topic.reply')}</button>`:''}
                 ${r.page > 1 ? `<button type="button" class="button button-secondary" data-action="page" data-page="1">${icon('arrow-left')}${tx('ui.topic.first_page')}</button>` : ''}
                 ${r.total_posts > 1 ? `<a class="button button-secondary" href="#/thread/${id}?latest=1">${icon('chevron-down')}${tx('ui.topic.latest_post')}</a>` : ''}
+                ${r.total_posts > 1 ? `<button type="button" class="button button-secondary" data-action="post-jump">${icon('list')}${tx('ui.topic.jump_to_post')}</button>` : ''}
                 <button type="button" class="button button-secondary" data-action="thread-post-search">${icon('search')}${tx('ui.thread_search.open')}</button>
                 <button type="button" class="button button-secondary" data-action="thread-attachments">${icon('paperclip')}${tx('ui.attachment.thread_title')}</button>
                 <button type="button" class="button ${t.bookmarked ? 'button-primary' : 'button-secondary'}" data-action="bookmark" data-id="${id}" aria-pressed="${!!t.bookmarked}" aria-label="${tx('ui.topic.save')}" title="${e(bookmarkAction(t.bookmarked))}">${icon('bookmark')}<span data-bookmark-label>${t.bookmarked ? tx('ui.topic.saved') : tx('ui.topic.save')}</span></button>
@@ -749,7 +752,7 @@ async function renderThread(id,token){
 
     const target = document.getElementById('post-' + Number(r.target_post_id ?? targetPost));
     if (target) {
-        if (latest && !targetPost && !unread) {
+        if (!targetPost && (targetNumber || (latest && !unread))) {
             history.replaceState(history.state, '', `#/thread/${id}?post=${Number(r.target_post_id)}`);
             state.route = routeInfo();
         }
@@ -1872,6 +1875,18 @@ function closeDialog(){if(dialog.open)dialog.close();}
 
 let threadPostSearchRequest;
 
+function openPostJump() {
+    const discussion = state.thread;
+    if (dialog.open || !discussion || discussion.total_posts < 2) return;
+    modal(tr('ui.topic.jump_to_post'), tr('ui.topic.jump_post_range', {last: count(discussion.total_posts)}),
+        `<form data-form="post-jump">
+            <label class="field"><span>${tx('ui.topic.post_number')}</span>
+                <input type="number" name="number" min="1" max="${Number(discussion.total_posts)}" step="1" inputmode="numeric" required>
+            </label>
+            <div class="form-footer"><button type="submit" class="button button-primary">${tx('ui.pagination.jump')}${icon('arrow-right')}</button></div>
+        </form>`, false, 'list');
+}
+
 function openThreadPostSearch() {
     const thread = state.thread?.thread;
     if (!thread || dialog.open) return;
@@ -2597,6 +2612,7 @@ case 'clear-search-filters':
     updateRouteQuery({q: null, category: null, page: null});
     break;
 case 'page':goToPage(button.dataset.page);break;
+case 'post-jump':openPostJump();break;
 case 'message-find':{
     const form=button.closest('[data-form="private-message"]');
     if(!form)break;
@@ -2786,7 +2802,7 @@ case 'category-visibility': {
 }
 }}
 
-document.addEventListener('click',async event=>{const button=event.target.closest('[data-action]');if(!button||button.disabled)return;if(button.tagName!=='A')event.preventDefault();if(button.dataset.busy==='1')return;const immediate=['toggle-menu','close-menu','appearance','reset-appearance','login','register','account','change-password','close-dialog','close-on-nav','new-topic','discard-draft','overwrite-draft','quick-search','thread-post-search','thread-post-search-result','thread-attachments','thread-attachment-post','sort','page','quote','edit-post','attach-post','preview-attachment','remove-post-attachment','delete-post','delete-thread','delete-shout','format','editor-preview','copy-code','wrap-code','message-reply','admin-tab','ban-user','group-delete','new-category','edit-category','category-visibility'];const busy=!immediate.includes(button.dataset.action);try{if(busy){button.dataset.busy='1';button.setAttribute('aria-busy','true');button.disabled=true;}await handleAction(button,event);}catch(err){toast(err.message,true);if(err.status===401){state.user=null;setUnreadMessages(0,-Infinity);authModal('login');}}finally{if(busy){button.dataset.busy='0';button.removeAttribute('aria-busy');button.disabled=false;}}});
+document.addEventListener('click',async event=>{const button=event.target.closest('[data-action]');if(!button||button.disabled)return;if(button.tagName!=='A')event.preventDefault();if(button.dataset.busy==='1')return;const immediate=['toggle-menu','close-menu','appearance','reset-appearance','login','register','account','change-password','close-dialog','close-on-nav','new-topic','discard-draft','overwrite-draft','quick-search','thread-post-search','thread-post-search-result','thread-attachments','thread-attachment-post','sort','page','post-jump','quote','edit-post','attach-post','preview-attachment','remove-post-attachment','delete-post','delete-thread','delete-shout','format','editor-preview','copy-code','wrap-code','message-reply','admin-tab','ban-user','group-delete','new-category','edit-category','category-visibility'];const busy=!immediate.includes(button.dataset.action);try{if(busy){button.dataset.busy='1';button.setAttribute('aria-busy','true');button.disabled=true;}await handleAction(button,event);}catch(err){toast(err.message,true);if(err.status===401){state.user=null;setUnreadMessages(0,-Infinity);authModal('login');}}finally{if(busy){button.dataset.busy='0';button.removeAttribute('aria-busy');button.disabled=false;}}});
 
 async function submitForm(form){const type=form.dataset.form;const values=Object.fromEntries(new FormData(form).entries());switch(type){
 case 'assistant-topic-search':
@@ -2801,6 +2817,14 @@ case 'thread-attachments':
 case 'page-jump': {
     const page = form.elements.page;
     if (page.validity.valid) goToPage(page.valueAsNumber);
+    break;
+}
+case 'post-jump': {
+    const field = form.elements.number;
+    if (field.validity.valid) {
+        closeDialog();
+        updateRouteQuery({number: field.valueAsNumber, page: null, post: null, unread: null, latest: null});
+    }
     break;
 }
 case 'thread-post-search': {
