@@ -43,6 +43,11 @@ final class ThreadSearchQuery
         return $posts->whereRaw("posts.body LIKE ? ESCAPE '!'", [self::containsPattern($term)]);
     }
 
+    public static function applyPostAuthor(Builder $posts, string $term): Builder
+    {
+        return $posts->whereRaw("post_author.name LIKE ? ESCAPE '!'", [self::containsPattern($term)]);
+    }
+
     public static function applyAttachmentName(Builder $attachments, string $term): Builder
     {
         return $attachments->whereRaw("attachments.name LIKE ? ESCAPE '!'", [self::containsPattern($term)]);

@@ -268,6 +268,36 @@ class ForumSecurityTest extends TestCase
         $this->getJson($url.'?q=100%25')->assertNotFound();
     }
 
+    public function test_thread_search_combines_a_literal_author_filter_with_the_optional_post_text(): void
+    {
+        $owner = $this->user('admin');
+        $author = $this->user();
+        $similar = $this->user();
+        $author->forceFill(['name' => 'Ala_% Test'])->save();
+        $similar->forceFill(['name' => 'AlaXY Test'])->save();
+        $category = $this->category();
+        [$thread, $first] = $this->thread($author, $category, body: 'The public release is ready.');
+        $this->thread($author, $category, 'Other discussion', body: 'The public release is ready.');
+        $this->makePost($similar, $thread, 'The public release is ready.');
+        for ($i = 1; $i <= 10; $i++) $this->makePost($author, $thread, 'Background note '.$i);
+        $last = $this->makePost($author, $thread, 'The public release was confirmed.');
+
+        $url = '/api/threads/'.$thread.'/posts/search?author='.rawurlencode('Ala_%');
+        $this->getJson($url)->assertOk()->assertJsonCount(10, 'data')
+            ->assertJsonPath('data.0.id', $first)->assertJsonPath('data.0.author', 'Ala_% Test')
+            ->assertJsonPath('data.0.excerpt', 'The public release is ready.')->assertJsonPath('next_page', 2);
+        $this->getJson($url.'&page=2')->assertOk()->assertJsonCount(2, 'data')
+            ->assertJsonPath('data.1.id', $last)->assertJsonPath('next_page', null);
+        $combined = $this->getJson($url.'&q=public+release')->assertOk()->assertJsonCount(2, 'data');
+        $this->assertSame([$first, $last], array_column($combined->json('data'), 'id'));
+        $this->getJson('/api/threads/'.$thread.'/posts/search?author=A')->assertUnprocessable()
+            ->assertJsonValidationErrors('author');
+
+        DB::table('categories')->where('id', $category)->update(['is_private' => true]);
+        $this->getJson($url)->assertNotFound();
+        $this->actingAs($owner)->getJson($url)->assertOk()->assertJsonPath('data.0.id', $first);
+    }
+
     public function test_latest_post_opens_the_final_page_and_obeys_normal_topic_access(): void
     {
         $owner = $this->user('admin');
