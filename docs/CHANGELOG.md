@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Highlight matching phrases and author names in discussion search results.
 - Jump to a numbered post on any page of a discussion and get its direct link in the address bar.
 - Collapse long quotes in published discussions, with keyboard-accessible controls to show the full quote.
 - Filter discussion attachments by images or other files, with an optional file-name search across result pages.
