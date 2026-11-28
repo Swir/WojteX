@@ -422,10 +422,13 @@
 .wx-search-field input:focus-visible { outline: none; }
 .wx-search-field input::placeholder { color: var(--muted); }
 .wx-search-groups { overflow: auto; overscroll-behavior: contain; padding: 3px; }
-.wx-search-groups section + section { margin-top: 12px; }
+.wx-search-groups section:not([hidden]) ~ section { margin-top: 12px; }
 .wx-search-groups section[hidden] { display: none; }
 .wx-search-groups h3 { margin: 0 0 4px; color: var(--muted); font-size: 12px; }
 .wx-search-groups ul { margin: 0; padding: 0; list-style: none; }
+.wx-search-history-heading { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 12px; }
+.wx-search-history-heading h3 { margin: 0; }
+.wx-search-history-heading .button { min-height: 44px; }
 .wx-search-result { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 12px; padding: 8px 10px; min-height: 44px; border-radius: 8px; }
 .wx-search-result:hover, .wx-search-result:focus-visible { background: var(--accent-soft); }
 .wx-search-result .icon, .wx-search-result small { color: var(--muted); }

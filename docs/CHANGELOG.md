@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Reopen or clear recent full searches from the quick-search dialog, with separate browser history for each account and guests.
 - Highlight matching phrases and author names in discussion search results.
 - Jump to a numbered post on any page of a discussion and get its direct link in the address bar.
 - Collapse long quotes in published discussions, with keyboard-accessible controls to show the full quote.
