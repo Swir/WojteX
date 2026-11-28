@@ -73,6 +73,8 @@ Route::middleware('installed')->group(function(){
             Route::prefix('admin')->middleware('admin')->group(function(){
                 Route::get('/',[AdminController::class,'show']);
                 Route::get('/assistant',[ForumAssistantController::class,'index']);
+                Route::get('/assistant/topics',[ForumAssistantController::class,'searchTopics'])
+                    ->middleware('throttle:30,1,forum-assistant-topics');
                 Route::get('/message-reports',[PrivateMessageReportAdminController::class,'index']);
                 Route::patch('/message-reports/{id}',[PrivateMessageReportAdminController::class,'review'])->whereNumber('id');
                 Route::get('/languages',[LanguageController::class,'index']);
