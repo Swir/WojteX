@@ -14,6 +14,7 @@ class ForumService
 {
     public const VERSION = '0.1.0-beta.2';
     public const COLORS = ['violet','cyan','amber','rose','green','blue'];
+    public const PREVIEWABLE_ATTACHMENT_MIMES = ['image/png', 'image/jpeg', 'image/gif', 'image/webp'];
 
     public static function installed(): bool
     {
@@ -289,7 +290,7 @@ class ForumService
 
     public static function canPreviewAttachment(?string $mime): bool
     {
-        return in_array($mime, ['image/png', 'image/jpeg', 'image/gif', 'image/webp'], true);
+        return in_array($mime, self::PREVIEWABLE_ATTACHMENT_MIMES, true);
     }
 
     public static function stats(?User $user): array

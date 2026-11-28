@@ -1937,16 +1937,23 @@ async function openThreadAttachments() {
     modal(tr('ui.attachment.thread_title'), thread.title, `<form data-form="thread-attachments" data-thread="${Number(thread.id)}">
         <div class="wx-thread-search-controls">
             <label class="field"><span>${tx('ui.attachment.thread_query')}</span><input type="search" name="q" maxlength="150" autocomplete="off"></label>
+            <label class="field"><span>${tx('ui.attachment.thread_kind')}</span>
+                <select name="kind">
+                    <option value="">${tx('ui.attachment.thread_all_files')}</option>
+                    <option value="images">${tx('ui.attachment.thread_images')}</option>
+                    <option value="other">${tx('ui.attachment.thread_other_files')}</option>
+                </select>
+            </label>
             <button type="submit" class="button button-primary">${icon('search')}${tx('ui.thread_search.submit')}</button>
         </div>
         <p class="wx-search-status" data-thread-attachment-status role="status"></p>
         <ul class="wx-thread-attachments" data-thread-attachment-list></ul>
         <button type="button" class="button button-secondary wx-thread-search-more" data-action="thread-attachments-more" hidden>${tx('ui.thread_search.more')}</button>
     </form>`, true, 'paperclip');
-    await loadThreadAttachments($('[data-form="thread-attachments"]', dialog), '');
+    await loadThreadAttachments($('[data-form="thread-attachments"]', dialog), {term: '', kind: ''});
 }
 
-async function loadThreadAttachments(form, term, before = null) {
+async function loadThreadAttachments(form, {term, kind}, before = null) {
     threadAttachmentRequest?.abort();
     const controller = new AbortController();
     threadAttachmentRequest = controller;
@@ -1956,6 +1963,7 @@ async function loadThreadAttachments(form, term, before = null) {
     const more = $('[data-action="thread-attachments-more"]', form);
     if (before === null) {
         form.dataset.query = term;
+        form.dataset.kind = kind;
         list.replaceChildren();
         more.hidden = true;
     }
@@ -1964,6 +1972,7 @@ async function loadThreadAttachments(form, term, before = null) {
     try {
         const query = new URLSearchParams();
         if (term) query.set('q', term);
+        if (kind) query.set('kind', kind);
         if (before !== null) query.set('before', String(before));
         const result = await request(`/api/threads/${thread}/attachments?${query}`, {signal: controller.signal});
         if (!active()) return;
@@ -1983,7 +1992,7 @@ async function loadThreadAttachments(form, term, before = null) {
         </li>`).join(''));
         const shown = list.children.length;
         status.textContent = shown ? tr('ui.attachment.thread_shown', {count: count(shown)})
-            : tr(term ? 'ui.attachment.thread_no_match' : 'ui.attachment.thread_empty');
+            : tr(kind ? 'ui.attachment.thread_no_filter_match' : term ? 'ui.attachment.thread_no_match' : 'ui.attachment.thread_empty');
         more.hidden = !result.next_before;
         more.dataset.before = result.next_before || '';
         if (before !== null) ($('a', list.children[previous] || list) || form.elements.q).focus();
@@ -2554,7 +2563,7 @@ case 'thread-post-search-more':
     break;
 case 'thread-attachments':await openThreadAttachments();break;
 case 'thread-attachments-more':
-    await loadThreadAttachments(button.form, button.form.dataset.query, Number(button.dataset.before));
+    await loadThreadAttachments(button.form, {term: button.form.dataset.query, kind: button.form.dataset.kind}, Number(button.dataset.before));
     break;
 case 'thread-attachment-post':
 case 'thread-post-search-result': {
@@ -2771,7 +2780,7 @@ case 'assistant-review':
     await reviewAssistantTopic(form, Number(values.topic));
     break;
 case 'thread-attachments':
-    await loadThreadAttachments(form, values.q.trim());
+    await loadThreadAttachments(form, {term: values.q.trim(), kind: values.kind});
     break;
 case 'page-jump': {
     const page = form.elements.page;
