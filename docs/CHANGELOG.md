@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Filter discussion attachments by images or other files, with an optional file-name search across result pages.
 - Find posts across a discussion by author name, with an optional search phrase in the same filter.
 - Find public discussions by title in the assistant, including topics outside the recent and unanswered lists.
 - Open an assistant reply draft in the discussion editor. The text is appended to any existing draft.

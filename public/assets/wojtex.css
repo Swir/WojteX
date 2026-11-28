@@ -418,8 +418,8 @@
 .wx-search-status:empty { display: none; }
 .wx-thread-search-controls { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 8px; }
 .wx-thread-search-controls .field { flex: 1 1 210px; margin: 0; min-width: 0; }
-.wx-thread-search-controls input { font-size: 16px; }
-.wx-thread-search-controls :is(input, .button), .wx-thread-search-more { min-height: 44px; }
+.wx-thread-search-controls :is(input, select) { font-size: 16px; }
+.wx-thread-search-controls :is(input, select, .button), .wx-thread-search-more { min-height: 44px; }
 .wx-thread-search-results { padding: 0; margin: 8px 0; list-style: none; }
 .wx-thread-search-results strong { font-weight: 500; }
 .wx-thread-search-more[hidden] { display: none; }

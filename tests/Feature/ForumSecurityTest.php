@@ -1250,10 +1250,21 @@ class ForumSecurityTest extends TestCase
         ]);
         $this->getJson($url.'?q='.rawurlencode('%_'))->assertOk()->assertJsonCount(1, 'data')
             ->assertJsonPath('data.0.id', $matching);
+        $images = '?kind=images&q='.rawurlencode('%_');
+        $this->getJson($url.$images)->assertOk()->assertJsonCount(1, 'data')
+            ->assertJsonPath('data.0.id', $matching)->assertJsonPath('next_before', null);
+        $this->getJson($url.'?kind=other&q='.rawurlencode('%_'))->assertOk()
+            ->assertJsonCount(0, 'data')->assertJsonPath('next_before', null);
+        $files = $this->getJson($url.'?kind=other')->assertOk()->assertJsonCount(12, 'data');
+        $this->assertNotContains($matching, array_column($files->json('data'), 'id'));
+        $this->getJson($url.'?kind=other&before='.$files->json('next_before'))->assertOk()->assertJsonCount(1, 'data')
+            ->assertJsonPath('data.0.id', $ordered[1])->assertJsonPath('next_before', null);
+        $this->getJson($url.'?kind=unknown')->assertUnprocessable()->assertJsonValidationErrors('kind');
         $this->getJson($url.'?before=0')->assertUnprocessable();
 
         DB::table('categories')->where('id', $guestCategory)->update(['is_private' => true]);
         $this->getJson($url)->assertNotFound()->assertDontSee('plan%_v1.png');
+        $this->getJson($url.$images)->assertNotFound();
         $this->actingAs($author)->getJson($url.'?q='.rawurlencode('%_'))->assertOk()->assertJsonCount(1, 'data');
     }
 

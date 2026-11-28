@@ -14,6 +14,7 @@ class AttachmentController extends Controller
     {
         $data = $request->validate([
             'q' => 'nullable|string|max:150',
+            'kind' => 'nullable|string|in:images,other',
             'before' => 'nullable|integer|min:1',
         ]);
         $visible = Forum::visibleThreads($request->user())->where('t.id', $id);
@@ -24,6 +25,11 @@ class AttachmentController extends Controller
         if (ThreadSearchQuery::shouldSearch($data['q'] ?? null)) {
             ThreadSearchQuery::applyAttachmentName($query, $data['q']);
         }
+        match ($data['kind'] ?? null) {
+            'images' => $query->whereIn('attachments.mime', Forum::PREVIEWABLE_ATTACHMENT_MIMES),
+            'other' => $query->whereNotIn('attachments.mime', Forum::PREVIEWABLE_ATTACHMENT_MIMES),
+            default => null,
+        };
         if (isset($data['before'])) $query->where('attachments.id', '<', $data['before']);
 
         $pageSize = 12;
