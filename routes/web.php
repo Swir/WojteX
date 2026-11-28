@@ -68,6 +68,8 @@ Route::middleware('installed')->group(function(){
             Route::delete('/shouts/{id}',[CommunityController::class,'deleteShout'])->whereNumber('id');
             Route::get('/admin/assistant/model',[ForumAssistantController::class,'checkModel'])
                 ->middleware('throttle:10,1,forum-assistant-model');
+            Route::post('/admin/assistant/briefing',[ForumAssistantController::class,'briefing'])
+                ->middleware('throttle:5,1,forum-assistant');
             Route::post('/admin/assistant/topics/{id}/review',[ForumAssistantController::class,'review'])->whereNumber('id')
                 ->middleware('throttle:5,1,forum-assistant');
             Route::prefix('admin')->middleware('admin')->group(function(){

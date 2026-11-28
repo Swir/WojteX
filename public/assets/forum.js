@@ -1290,6 +1290,7 @@ async function loadAdminAssistant(overview) {
                 <button class="button button-secondary" type="button" data-action="assistant-model-check">${tx('ui.assistant.check')}</button>
                 <p class="wx-assistant-help" data-assistant-model-status role="status"></p>
             </div>` : ''}
+            ${assistantBriefing(data.metrics, data.model)}
             ${topicId && !data.selected ? `<p class="wx-assistant-help" role="status">${tx('ui.assistant.public_only')}</p>` : ''}
             ${data.model && topics.size ? `<details class="wx-assistant-topic-search">
                 <summary>${tx('ui.assistant.search_topic')}</summary>
@@ -1319,6 +1320,47 @@ async function loadAdminAssistant(overview) {
     } catch (error) {
         if (overview.isConnected) overview.innerHTML = `<p role="alert">${e(error.message)}</p>
             <button class="button button-secondary" type="button" data-action="assistant-retry">${tx('ui.common.retry')}</button>`;
+    }
+}
+
+function assistantBriefing(metrics, model) {
+    return `<section class="wx-assistant-briefing" aria-labelledby="assistant-briefing-title">
+        <h3 id="assistant-briefing-title">${tx('ui.assistant.briefing')}</h3>
+        <dl class="wx-assistant-metrics">
+            <div><dt>${tx('ui.assistant.new_topics')}</dt><dd data-assistant-metric="new_topics_7d">${e(count(metrics.new_topics_7d))}</dd></div>
+            <div><dt>${tx('ui.assistant.open_unanswered')}</dt><dd data-assistant-metric="open_unanswered">${e(count(metrics.open_unanswered))}</dd></div>
+        </dl>
+        ${model ? `<button type="button" class="button button-secondary" data-action="assistant-briefing">${icon('spark')}${tx('ui.assistant.generate_briefing')}</button>
+        <p class="wx-assistant-help" data-assistant-briefing-status role="status"></p>
+        <section class="wx-assistant-review" data-assistant-briefing-result hidden></section>` : ''}
+    </section>`;
+}
+
+async function generateAssistantBriefing(button) {
+    const panel = button.closest('.wx-assistant-briefing');
+    const status = $('[data-assistant-briefing-status]', panel);
+    const result = $('[data-assistant-briefing-result]', panel);
+    status.textContent = tr('ui.assistant.generating_briefing');
+    result.hidden = true;
+    try {
+        const {metrics, briefing} = await request('/api/admin/assistant/briefing', {method: 'POST'});
+        if (!button.isConnected) return;
+        $$('[data-assistant-metric]', panel).forEach(metric => {
+            metric.textContent = count(metrics[metric.dataset.assistantMetric]);
+        });
+        result.innerHTML = `<h4 tabindex="-1">${tx('ui.assistant.briefing_summary')}</h4>
+            <p class="wx-assistant-text">${e(briefing.summary)}</p>
+            ${briefing.priorities.length ? `<h4>${tx('ui.assistant.briefing_priorities')}</h4>
+                <ol class="wx-assistant-priorities">${briefing.priorities.map(priority => `<li>
+                    <button type="button" class="button button-ghost" data-action="assistant-topic-select" data-id="${Number(priority.topic_id)}"><strong>${e(priority.title)}</strong></button>
+                    <p class="wx-assistant-text">${e(priority.reason)}</p>
+                </li>`).join('')}</ol>` : ''}`;
+        result.hidden = false;
+        $('h4', result).focus();
+    } catch (error) {
+        if (button.isConnected) throw error;
+    } finally {
+        status.textContent = '';
     }
 }
 
@@ -1363,16 +1405,16 @@ async function searchAssistantTopics(form, term) {
 }
 
 function selectAssistantTopic(button) {
-    const panel = button.closest('.wx-assistant-topic-search');
-    const select = $('[data-form="assistant-review"] select', panel.closest('[data-assistant-overview]'));
-    if (select.disabled) return;
+    const select = $('[data-form="assistant-review"] select', button.closest('[data-assistant-overview]'));
+    if (!select || select.disabled) return;
     const title = $('strong', button).textContent;
     const id = button.dataset.id;
     const current = Array.from(select.options).find(option => option.value === id);
     if (current) current.textContent = title;
     else select.add(new Option(title, id));
     select.value = id;
-    panel.open = false;
+    const search = button.closest('.wx-assistant-topic-search');
+    if (search) search.open = false;
     select.focus();
 }
 
@@ -2758,6 +2800,7 @@ case 'reports-filter':state.reportStatus=button.dataset.status;state.reportPage=
 case 'reports-page':state.reportPage=Number(button.dataset.page);await refreshReports();renderAdminView();break;
 case 'reports-review':await request(`/api/admin/message-reports/${id}`,{method:'PATCH',body:{status:button.dataset.status}});await refreshReports();renderAdminView();toast(tr('ui.reports.review_saved'));break;
 case 'assistant-retry':await loadAdminAssistant(button.closest('[data-assistant-overview]'));break;
+case 'assistant-briefing':await generateAssistantBriefing(button);break;
 case 'assistant-model-check':await checkAssistantModel(button);break;
 case 'assistant-topic-select':selectAssistantTopic(button);break;
 case 'assistant-apply':confirmAssistantReview(button);break;
