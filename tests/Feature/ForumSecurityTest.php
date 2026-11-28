@@ -298,6 +298,36 @@ class ForumSecurityTest extends TestCase
         $this->actingAs($owner)->getJson($url)->assertOk()->assertJsonPath('data.0.id', $first);
     }
 
+    public function test_thread_search_can_keep_its_order_across_pages_when_posts_change(): void
+    {
+        $author = $this->user();
+        [$thread, $first] = $this->thread($author, $this->category(), body: 'Matching post 1');
+        $posts = [$first];
+        for ($number = 2; $number <= 12; $number++) {
+            $posts[] = $this->makePost($author, $thread, 'Matching post '.$number);
+        }
+        $url = '/api/threads/'.$thread.'/posts/search?q=Matching';
+
+        $this->getJson($url.'&sort=oldest')->assertOk()
+            ->assertJsonPath('data.0.id', $first)->assertJsonPath('next_cursor', $posts[9]);
+        $ascending = $this->getJson($url.'&sort=oldest&cursor='.$posts[9])->assertOk()
+            ->assertJsonPath('next_cursor', null);
+        $this->assertSame(array_slice($posts, 10), array_column($ascending->json('data'), 'id'));
+
+        $descending = $this->getJson($url.'&sort=newest')->assertOk()
+            ->assertJsonPath('next_page', 2)->assertJsonPath('next_cursor', $posts[2]);
+        $this->assertSame(array_slice(array_reverse($posts), 0, 10), array_column($descending->json('data'), 'id'));
+        $this->makePost($author, $thread, 'Matching post 13');
+        DB::table('posts')->where('id', $posts[2])->delete();
+        $older = $this->getJson($url.'&sort=newest&cursor='.$posts[2])->assertOk()->assertJsonPath('next_cursor', null);
+        $this->assertSame([$posts[1], $first], array_column($older->json('data'), 'id'));
+
+        $this->getJson($url.'&sort=unexpected')->assertUnprocessable()->assertJsonValidationErrors('sort');
+        $this->getJson($url.'&sort=newest&cursor=0')->assertUnprocessable()->assertJsonValidationErrors('cursor');
+        $this->getJson($url.'&sort=newest&cursor='.$first.'&page=2')->assertUnprocessable()
+            ->assertJsonValidationErrors('cursor');
+    }
+
     public function test_post_number_resolves_to_a_stable_post_id_on_the_correct_page(): void
     {
         $owner = $this->user('admin');

@@ -2037,6 +2037,12 @@ function openThreadPostSearch() {
         <div class="wx-thread-search-controls">
             <label class="field"><span>${tx('ui.thread_search.query')}</span><input type="search" name="q" minlength="2" maxlength="150" autocomplete="off"></label>
             <label class="field"><span>${tx('ui.thread_search.author')}</span><input type="search" name="author" minlength="2" maxlength="50" autocomplete="off"></label>
+            <label class="field"><span>${tx('ui.thread_search.sort')}</span>
+                <select name="sort">
+                    <option value="oldest">${tx('ui.thread_search.oldest')}</option>
+                    <option value="newest">${tx('ui.thread_search.newest')}</option>
+                </select>
+            </label>
             <button type="submit" class="button button-primary">${icon('search')}${tx('ui.thread_search.submit')}</button>
         </div>
         <p class="wx-search-status" data-thread-search-status role="status"></p>
@@ -2053,7 +2059,7 @@ function highlightSearchText(text, term) {
         .map((part, index) => index % 2 ? '<mark>' + e(part) + '</mark>' : e(part)).join('');
 }
 
-async function loadThreadPostSearch(form, {term, author}, page = 1) {
+async function loadThreadPostSearch(form, {term, author, sort}, cursor = null) {
     const requestId = new AbortController();
     threadPostSearchRequest?.abort();
     threadPostSearchRequest = requestId;
@@ -2061,18 +2067,21 @@ async function loadThreadPostSearch(form, {term, author}, page = 1) {
     const list = $('[data-thread-search-results]', form);
     const status = $('[data-thread-search-status]', form);
     const more = $('[data-action="thread-post-search-more"]', form);
-    if (page === 1) {
+    if (cursor === null) {
         form.dataset.query = term;
         form.dataset.author = author;
+        form.dataset.sort = sort;
         list.replaceChildren();
         more.hidden = true;
     }
     status.textContent = tr('ui.thread_search.loading');
 
     try {
-        const query = new URLSearchParams({page: String(page)});
+        const query = new URLSearchParams();
         if (term) query.set('q', term);
         if (author) query.set('author', author);
+        if (sort === 'newest') query.set('sort', sort);
+        if (cursor !== null) query.set('cursor', String(cursor));
         const result = await request(`/api/threads/${id}/posts/search?${query}`, {signal: requestId.signal});
         if (requestId.signal.aborted || !form.isConnected || !dialog.open) return;
         const previous = list.children.length;
@@ -2087,9 +2096,9 @@ async function loadThreadPostSearch(form, {term, author}, page = 1) {
         const description = term && author ? tr('ui.thread_search.filters', {query: term, author}) : term || author;
         status.textContent = shown ? tr('ui.thread_search.results', {query: description, count: counted(shown, 'posts')})
             : tr('ui.thread_search.empty', {query: description});
-        more.hidden = !result.next_page;
-        more.dataset.page = result.next_page || '';
-        if (page > 1) $('a', list.children[previous] || list)?.focus();
+        more.hidden = !result.next_cursor;
+        more.dataset.cursor = result.next_cursor || '';
+        if (cursor !== null) $('a', list.children[previous] || list)?.focus();
     } catch (err) {
         if (requestId.signal.aborted || !form.isConnected || !dialog.open) return;
         status.textContent = '';
@@ -2742,9 +2751,11 @@ case 'discard-draft':discardDraft(button.closest('form'));break;
 case 'overwrite-draft':saveDraft(button.closest('form'), true);break;
 case 'quick-search':openQuickSearch();break;
 case 'thread-post-search':openThreadPostSearch();break;
-case 'thread-post-search-more':
-    await loadThreadPostSearch(button.form, {term: button.form.dataset.query, author: button.form.dataset.author}, Number(button.dataset.page));
+case 'thread-post-search-more': {
+    const form = button.form;
+    await loadThreadPostSearch(form, {term: form.dataset.query, author: form.dataset.author, sort: form.dataset.sort}, Number(button.dataset.cursor));
     break;
+}
 case 'thread-attachments':await openThreadAttachments();break;
 case 'thread-attachments-more':
     await loadThreadAttachments(button.form, {term: button.form.dataset.query, kind: button.form.dataset.kind}, Number(button.dataset.before));
@@ -2987,7 +2998,7 @@ case 'thread-post-search': {
     const author = values.author.trim();
     if (!term && !author) throw new Error(tr('ui.thread_search.choose_filter'));
     if ([term, author].some(value => value && Array.from(value).length < 2)) throw new Error(tr('ui.thread_search.minimum'));
-    await loadThreadPostSearch(form, {term, author});
+    await loadThreadPostSearch(form, {term, author, sort: values.sort});
     break;
 }
 case 'mailbox-search':
