@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Added an admin assistant that lists public topics waiting for replies and recent discussions. With a local Ollama model it summarizes public discussions, drafts replies and proposes forum moderation actions for administrator confirmation.
+
 ## 0.1.0-beta.2 — 2026-11-28
 
 - Updated Symfony Mailer to 7.4.24 for [CVE-2026-133751](https://symfony.com/cve-2026-133751) and [CVE-2026-133755](https://symfony.com/cve-2026-133755).

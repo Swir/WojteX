@@ -55,6 +55,8 @@ python tools/verify_source.py
 
 Testy należy uruchamiać w osobnej kopii, bez konfiguracji i bazy czynnego forum. [Dokumentacja dla twórców](docs/DEVELOPMENT.md) opisuje budowanie paczki.
 
+[Konfiguracja opcjonalnego Asystenta AI z lokalnym modelem Ollama](docs/FORUM_ASSISTANT.md).
+
 Kod projektu: MIT, © 2026 Swir. Zależności mają własne licencje — patrz [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 
 ---
