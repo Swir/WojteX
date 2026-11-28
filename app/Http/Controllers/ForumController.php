@@ -126,6 +126,8 @@ class ForumController extends Controller
             'q' => 'required_without:author|nullable|string|min:2|max:150',
             'author' => 'nullable|string|min:2|max:50',
             'page' => 'nullable|integer|min:1|max:100000',
+            'sort' => 'nullable|in:oldest,newest',
+            'cursor' => 'nullable|integer|min:1|prohibits:page',
         ]);
         $term = isset($data['q']) ? trim($data['q']) : null;
         $author = isset($data['author']) ? trim($data['author']) : null;
@@ -136,9 +138,14 @@ class ForumController extends Controller
             ->join('users as post_author', 'post_author.id', '=', 'posts.user_id');
         if ($term !== null) ThreadSearchQuery::applyPostBody($posts, $term);
         if ($author !== null) ThreadSearchQuery::applyPostAuthor($posts, $author);
-        $page = $posts->orderBy('posts.id')->simplePaginate(
+        $newest = ($data['sort'] ?? 'oldest') === 'newest';
+        if (isset($data['cursor'])) {
+            $posts->where('posts.id', $newest ? '<' : '>', $data['cursor']);
+        }
+        $page = $posts->orderBy('posts.id', $newest ? 'desc' : 'asc')->simplePaginate(
             10, ['posts.id', 'posts.body', 'posts.created_at', 'post_author.name as author'], 'page', $data['page'] ?? 1
         );
+        $hasMore = $page->hasMorePages();
 
         return response()->json([
             'data' => $page->getCollection()->map(fn ($post) => [
@@ -147,7 +154,8 @@ class ForumController extends Controller
                 'created_at' => $post->created_at,
                 'author' => $post->author,
             ])->values(),
-            'next_page' => $page->hasMorePages() ? $page->currentPage() + 1 : null,
+            'next_page' => $hasMore && !isset($data['cursor']) ? $page->currentPage() + 1 : null,
+            'next_cursor' => $hasMore ? (int) $page->getCollection()->last()->id : null,
         ]);
     }
 
