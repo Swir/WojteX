@@ -1273,6 +1273,10 @@ async function loadAdminAssistant(overview) {
         if (data.selected) topics.set(data.selected.id, data.selected);
         overview.innerHTML = `
             <p class="wx-assistant-help">${data.model ? tx('ui.assistant.model', {model: data.model}) : tx('ui.assistant.setup')}</p>
+            ${data.model ? `<div class="wx-assistant-connection">
+                <button class="button button-secondary" type="button" data-action="assistant-model-check">${tx('ui.assistant.check')}</button>
+                <p class="wx-assistant-help" data-assistant-model-status role="status"></p>
+            </div>` : ''}
             ${topicId && !data.selected ? `<p class="wx-assistant-help" role="status">${tx('ui.assistant.public_only')}</p>` : ''}
             ${data.model && topics.size ? `<form data-form="assistant-review" class="wx-assistant-form">
                 <label class="field"><span>${tx('ui.assistant.topic')}</span>
@@ -1290,6 +1294,23 @@ async function loadAdminAssistant(overview) {
     } catch (error) {
         if (overview.isConnected) overview.innerHTML = `<p role="alert">${e(error.message)}</p>
             <button class="button button-secondary" type="button" data-action="assistant-retry">${tx('ui.common.retry')}</button>`;
+    }
+}
+
+async function checkAssistantModel(button) {
+    const status = $('[data-assistant-model-status]', button.closest('.wx-assistant-connection'));
+    status.textContent = tr('ui.assistant.checking');
+    try {
+        const result = await request('/api/admin/assistant/model');
+        const outcomes = {
+            ready: 'ui.assistant.check_ready', missing: 'ui.assistant.check_missing',
+            unreachable: 'ui.assistant.check_unreachable', invalid_port: 'ui.assistant.check_invalid_port',
+            unconfigured: 'ui.assistant.setup',
+        };
+        status.textContent = tr(outcomes[result.status] || outcomes.unreachable);
+    } catch (error) {
+        status.textContent = '';
+        if (button.isConnected) throw error;
     }
 }
 
@@ -2598,6 +2619,7 @@ case 'reports-filter':state.reportStatus=button.dataset.status;state.reportPage=
 case 'reports-page':state.reportPage=Number(button.dataset.page);await refreshReports();renderAdminView();break;
 case 'reports-review':await request(`/api/admin/message-reports/${id}`,{method:'PATCH',body:{status:button.dataset.status}});await refreshReports();renderAdminView();toast(tr('ui.reports.review_saved'));break;
 case 'assistant-retry':await loadAdminAssistant(button.closest('[data-assistant-overview]'));break;
+case 'assistant-model-check':await checkAssistantModel(button);break;
 case 'assistant-apply':confirmAssistantReview(button);break;
 case 'assistant-copy': {
     const field = $('textarea', button.closest('[data-assistant-result]'));

@@ -66,6 +66,16 @@ final class ForumAssistantController extends Controller
         ])->header('Cache-Control', 'private, no-store');
     }
 
+    public function checkModel(Request $request, ForumAssistant $assistant)
+    {
+        $actor = (int) $request->user()->id;
+        $model = AdminAccess::whileAuthorized($actor, $assistant->model(...));
+        $status = $assistant->checkModel($model);
+
+        return AdminAccess::whileAuthorized($actor, static fn () => response()->json(['status' => $status])
+            ->header('Cache-Control', 'private, no-store'));
+    }
+
     private function publicTopic(int $id): object
     {
         return ForumService::visibleThreads(null)->where('t.id', $id)->first()
