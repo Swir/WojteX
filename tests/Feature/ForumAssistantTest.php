@@ -1,0 +1,152 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Models\User;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\Client\Request as ModelRequest;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Str;
+use Tests\TestCase;
+
+class ForumAssistantTest extends TestCase
+{
+    use RefreshDatabase;
+
+    private const OVERVIEW = '/api/admin/assistant';
+    private const MODEL_URL = 'http://127.0.0.1:11434/api/chat';
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        config(['app.key' => 'base64:'.base64_encode(str_repeat('a', 32)), 'forum_assistant.model' => 'review-test:local']);
+        DB::table('settings')->insert(['key' => 'setup_complete', 'value' => 'true']);
+        Http::preventStrayRequests();
+    }
+
+    public function test_only_administrators_can_list_or_review_and_private_children_are_excluded(): void
+    {
+        $admin = User::factory()->create(['role' => 'admin']);
+        $staff = User::factory()->create(['role' => 'moderator']);
+        $open = $this->topic($admin, $this->category('Public'), 'Public discussion');
+        $private = $this->category('Private', true);
+        $hidden = $this->topic($admin, $this->category('Private child', false, $private), 'Internal roadmap');
+        Http::fake();
+
+        $this->getJson(self::OVERVIEW)->assertUnauthorized();
+        $this->postJson($this->reviewUrl($open))->assertUnauthorized();
+        $this->actingAs($staff)->getJson(self::OVERVIEW)->assertForbidden();
+        $this->postJson($this->reviewUrl($open))->assertForbidden();
+        $this->actingAs($admin)->getJson(self::OVERVIEW.'?topic='.$hidden)->assertOk()
+            ->assertJsonPath('selected', null)->assertJsonPath('unanswered.0.id', $open)
+            ->assertJsonPath('recent.0.id', $open)->assertDontSee('Internal roadmap');
+        $this->postJson($this->reviewUrl($hidden))->assertNotFound();
+        Http::assertNothingSent();
+    }
+
+    public function test_review_samples_first_and_recent_posts_and_requires_manual_moderation(): void
+    {
+        $admin = User::factory()->create(['role' => 'admin']);
+        $topic = $this->topic($admin, $this->category('Help'), 'Useful public guide');
+        for ($position = 2; $position <= 9; $position++) $this->postBody($admin, $topic, 'Reply '.$position);
+        $sent = ['action' => 'pin', 'summary' => 'A concise overview.', 'reason' => 'A reusable guide.', 'draft' => 'Thanks for writing this guide.'];
+        $transactionLevel = DB::transactionLevel();
+        Http::fake([self::MODEL_URL => function (ModelRequest $request) use ($sent, $transactionLevel) {
+            $this->assertSame($transactionLevel, DB::transactionLevel(), 'Inference must run outside the admin transaction.');
+            $body = $request->data();
+            $this->assertSame('review-test:local', $body['model']);
+            $this->assertFalse($body['stream']);
+            $this->assertArrayNotHasKey('tools', $body);
+            $this->assertSame(['none', 'pin', 'lock'], $body['format']['properties']['action']['enum']);
+            $context = json_decode($body['messages'][1]['content'], true, 512, JSON_THROW_ON_ERROR);
+            $this->assertSame(['Original public post.', 'Reply 5', 'Reply 6', 'Reply 7', 'Reply 8', 'Reply 9'], $context['sampled_posts']);
+            $this->assertSame(9, $context['total_posts']);
+            $this->assertArrayNotHasKey('user_id', $context);
+
+            return Http::response(['done' => true, 'message' => ['content' => json_encode($sent, JSON_THROW_ON_ERROR)]]);
+        }]);
+
+        $this->actingAs($admin)->getJson(self::OVERVIEW.'?topic='.$topic)->assertOk()
+            ->assertJsonPath('selected.id', $topic)->assertJsonCount(0, 'unanswered');
+        $this->postJson($this->reviewUrl($topic))->assertOk()
+            ->assertJsonPath('review', $sent)->assertJsonPath('sampled_posts', 6)->assertJsonPath('total_posts', 9);
+        Http::assertSentCount(1);
+        $this->assertDatabaseHas('threads', ['id' => $topic, 'is_pinned' => false, 'is_locked' => false]);
+        $this->assertDatabaseMissing('audit_logs', ['action' => 'thread.moderated']);
+        $this->patchJson('/api/threads/'.$topic, ['is_pinned' => true])->assertOk();
+        $this->assertDatabaseHas('threads', ['id' => $topic, 'is_pinned' => true]);
+        $this->assertDatabaseHas('audit_logs', ['action' => 'thread.moderated', 'user_id' => $admin->id]);
+    }
+
+    public function test_invalid_model_outputs_and_revoked_access_fail_closed(): void
+    {
+        $admin = User::factory()->create(['role' => 'admin']);
+        $topic = $this->topic($admin, $this->category('Main'), 'Discussion');
+        $this->actingAs($admin);
+        $attempt = 0;
+        Http::fake([self::MODEL_URL => function () use ($admin, &$attempt) {
+            $action = $attempt++ === 0 ? 'delete' : 'lock';
+            if ($action === 'lock') DB::table('users')->where('id', $admin->id)->update(['role' => 'moderator']);
+            return Http::response(['done' => true, 'message' => [
+                'content' => json_encode(['action' => $action, 'summary' => 'Summary.', 'reason' => 'Reason.', 'draft' => '']),
+            ]]);
+        }]);
+        $this->postJson($this->reviewUrl($topic))->assertStatus(502);
+        $this->assertDatabaseHas('threads', ['id' => $topic, 'is_locked' => false]);
+
+        $this->postJson($this->reviewUrl($topic))->assertForbidden()->assertJsonMissingPath('review');
+        Http::assertSentCount(2);
+    }
+
+    public function test_overview_works_without_model_and_parallel_inference_is_bounded(): void
+    {
+        $admin = User::factory()->create(['role' => 'admin']);
+        $topic = $this->topic($admin, $this->category('Main'), 'Open topic');
+        Http::fake();
+        config(['forum_assistant.model' => '']);
+        $this->actingAs($admin)->getJson(self::OVERVIEW)->assertOk()
+            ->assertJsonPath('model', null)->assertJsonPath('unanswered.0.id', $topic);
+        $this->postJson($this->reviewUrl($topic))->assertServiceUnavailable();
+        config(['forum_assistant.model' => 'review-test:local']);
+        $lock = Cache::lock('forum-assistant:review', 10);
+        $this->assertTrue($lock->get());
+        try {
+            $this->postJson($this->reviewUrl($topic))->assertTooManyRequests();
+        } finally {
+            $lock->release();
+        }
+        Http::assertNothingSent();
+    }
+
+    private function reviewUrl(int $topic): string
+    {
+        return self::OVERVIEW.'/topics/'.$topic.'/review';
+    }
+
+    private function category(string $name, bool $private = false, ?int $parent = null): int
+    {
+        return DB::table('categories')->insertGetId([
+            'name' => $name, 'slug' => Str::slug($name), 'is_private' => $private, 'parent_id' => $parent,
+        ]);
+    }
+
+    private function topic(User $author, int $category, string $title): int
+    {
+        $topic = DB::table('threads')->insertGetId([
+            'category_id' => $category, 'user_id' => $author->id, 'title' => $title, 'slug' => Str::slug($title),
+            'created_at' => now(), 'updated_at' => now(),
+        ]);
+        $this->postBody($author, $topic, 'Original public post.');
+        return $topic;
+    }
+
+    private function postBody(User $author, int $topic, string $body): void
+    {
+        DB::table('posts')->insert([
+            'thread_id' => $topic, 'user_id' => $author->id, 'body' => $body,
+            'created_at' => now(), 'updated_at' => now(),
+        ]);
+    }
+}

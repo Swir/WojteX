@@ -728,6 +728,7 @@ async function renderThread(id,token){
                 <button class="button button-ghost" data-action="copy-thread">${icon('link')}${tx('ui.topic.copy')}</button>
             </div>
             ${isMod()?`<details class="thread-moderation"><summary>${icon('shield')}${tx('ui.topic.moderation')}</summary><div class="thread-head-actions">
+                ${state.user?.role === 'admin' ? `<a class="button button-small button-ghost" href="#/admin?assistant_topic=${id}">${icon('spark')}${tx('ui.assistant.tab')}</a>` : ''}
                 <button class="button button-small button-ghost" data-action="toggle-lock" data-id="${id}">${icon(t.is_locked?'unlock':'lock')}${e(t.is_locked?tr('ui.common.open'):tr('ui.common.close'))}</button>
                 <button class="button button-small button-ghost" data-action="toggle-pin" data-id="${id}">${icon('pin')}${e(t.is_pinned?tr('ui.topic.unpin'):tr('ui.topic.pin'))}</button>
                 <button class="button button-small button-danger" data-action="delete-thread" data-id="${id}">${icon('trash')}${tx('ui.topic.delete')}</button>
@@ -1211,7 +1212,24 @@ async function renderPrivateMessages(route, token) {
 
 function renderProfile(){setHeader(tr('ui.profile.title'),tr('ui.profile.subtitle'),tr('ui.profile.eyebrow'));if(!state.user){$('#view').innerHTML=`<div class="panel">${empty(tr('ui.profile.login'),tr('ui.profile.login_help'),'user',`<button class="button button-primary" data-action="login">${tx('ui.auth.sign_in')}</button>`)}</div>`;return;}const u=state.user;$('#view').innerHTML=`<section class="panel profile-card"><div class="profile-overview">${avatar(u,'xl')}<div><h2>${e(u.name)}${role(u)}</h2><p>${e(u.email||'')}</p><p>${parseDate(u.created_at)?tx('ui.profile.member_since',{date:new Intl.DateTimeFormat(activeLocale(),{month:'long',year:'numeric'}).format(parseDate(u.created_at))}):tx('ui.profile.new_member')}</p></div></div><form data-form="profile"><div class="form-error" role="alert"></div><label class="field"><span>${tx('ui.auth.display_name')}</span><input name="name" value="${e(u.name)}" required minlength="2" maxlength="50" autocomplete="nickname"></label><label class="field"><span>${tx('ui.profile.bio')}</span><textarea name="bio" maxlength="500" placeholder="${tx('ui.profile.bio_placeholder')}">${e(u.bio||'')}</textarea><small>${tx('ui.profile.bio_help')}</small></label><label class="checkbox-field"><input type="checkbox" name="allow_private_messages" ${u.allow_private_messages!==false?'checked':''}><span>${tx('ui.profile.allow_private_messages')}</span></label><p class="form-note">${tx('ui.profile.allow_private_messages_help')}</p><div class="form-footer"><button type="button" class="button button-secondary" data-action="change-password">${icon('lock')}${tx('ui.auth.change_password')}</button><button class="button button-primary" type="submit">${icon('check')}${tx('ui.profile.save')}</button></div></form></section>`;}
 
-async function renderAdmin(token){setHeader(tr('ui.admin.title'),tr('ui.admin.subtitle'),tr('ui.admin.eyebrow'));if(state.user?.role!=='admin'){$('#view').innerHTML=`<div class="panel">${empty(tr('ui.admin.access'),tr('ui.admin.access_help'),'shield',!state.user?`<button class="button button-primary" data-action="login">${tx('ui.auth.sign_in')}</button>`:`<a class="button button-secondary" href="#/">${tx('ui.page.back_to_forum')}</a>`)}</div>`;return;}const data=await request('/api/admin');if(token!==state.viewToken)return;state.admin=data;if(state.adminTab==='languages')await refreshLanguages();if(state.adminTab==='groups')await refreshGroups();if(state.adminTab==='message-reports')await refreshReports();if(token!==state.viewToken)return;renderAdminView();}
+async function renderAdmin(token) {
+    setHeader(tr('ui.admin.title'), tr('ui.admin.subtitle'), tr('ui.admin.eyebrow'));
+    if (state.user?.role !== 'admin') {
+        const action = !state.user
+            ? `<button class="button button-primary" data-action="login">${tx('ui.auth.sign_in')}</button>`
+            : `<a class="button button-secondary" href="#/">${tx('ui.page.back_to_forum')}</a>`;
+        $('#view').innerHTML = `<div class="panel">${empty(tr('ui.admin.access'), tr('ui.admin.access_help'), 'shield', action)}</div>`;
+        return;
+    }
+    const data = await request('/api/admin');
+    if (token !== state.viewToken) return;
+    state.admin = data;
+    if (state.route.query.has('assistant_topic')) state.adminTab = 'assistant';
+    if (state.adminTab === 'languages') await refreshLanguages();
+    if (state.adminTab === 'groups') await refreshGroups();
+    if (state.adminTab === 'message-reports') await refreshReports();
+    if (token === state.viewToken) renderAdminView();
+}
 function adminTabButton(id,label,ico){return `<button class="admin-tab ${state.adminTab===id?'active':''}" data-action="admin-tab" data-tab="${id}" role="tab" aria-selected="${state.adminTab===id}">${icon(ico)}${e(label)}</button>`;}
 function renderAdminView() {
     if (!state.admin) return;
@@ -1219,10 +1237,112 @@ function renderAdminView() {
     const categories = state.admin.categories || state.bootstrap.categories || [];
     const categoryQuery = $('#admin-category-query', view)?.value || '';
     const categoryAccess = $('#admin-category-access', view)?.value || '';
-    view.innerHTML = `<div class="admin-tabs" role="tablist" aria-label="${tx('ui.nav.admin')}">${adminTabButton('settings',tr('ui.admin.settings'),'settings')}${adminTabButton('categories',tr('ui.admin.categories'),'layers')}${adminTabButton('plugins',tr('ui.admin.plugins'),'puzzle')}${adminTabButton('languages',tr('ui.languages.tab'),'globe')}${adminTabButton('users',tr('ui.admin.users'),'users')}${adminTabButton('groups',tr('ui.groups.tab'),'shield')}${adminTabButton('message-reports',tr('ui.reports.tab'),'alert')}${adminTabButton('import',tr('ui.admin.import'),'database')}</div>
-        <section class="panel admin-panel">${state.adminTab==='settings'?adminSettings():state.adminTab==='categories'?adminCategories(categories, categoryQuery, categoryAccess):state.adminTab==='plugins'?adminPlugins():state.adminTab==='users'?adminUsers():state.adminTab==='languages'?adminLanguages():state.adminTab==='groups'?adminGroups():state.adminTab==='message-reports'?adminReports():adminImport()}</section>`;
+    view.innerHTML = `<div class="admin-tabs" role="tablist" aria-label="${tx('ui.nav.admin')}">${adminTabButton('settings',tr('ui.admin.settings'),'settings')}${adminTabButton('assistant',tr('ui.assistant.tab'),'spark')}${adminTabButton('categories',tr('ui.admin.categories'),'layers')}${adminTabButton('plugins',tr('ui.admin.plugins'),'puzzle')}${adminTabButton('languages',tr('ui.languages.tab'),'globe')}${adminTabButton('users',tr('ui.admin.users'),'users')}${adminTabButton('groups',tr('ui.groups.tab'),'shield')}${adminTabButton('message-reports',tr('ui.reports.tab'),'alert')}${adminTabButton('import',tr('ui.admin.import'),'database')}</div>
+        <section class="panel admin-panel">${state.adminTab==='assistant'?adminAssistant():state.adminTab==='settings'?adminSettings():state.adminTab==='categories'?adminCategories(categories, categoryQuery, categoryAccess):state.adminTab==='plugins'?adminPlugins():state.adminTab==='users'?adminUsers():state.adminTab==='languages'?adminLanguages():state.adminTab==='groups'?adminGroups():state.adminTab==='message-reports'?adminReports():adminImport()}</section>`;
+    if (state.adminTab === 'assistant') void loadAdminAssistant($('[data-assistant-overview]', view));
     if (state.adminTab === 'categories') bindAdminCategoryFilters(view, categories);
     if (state.adminTab === 'import' && state.importReport) renderImportReport();
+}
+
+const assistantReviews = new WeakMap();
+const assistantActions = {pin: {field: 'is_pinned', label: 'ui.assistant.pin'}, lock: {field: 'is_locked', label: 'ui.assistant.lock'}};
+
+function adminAssistant() {
+    return `<div class="admin-intro"><h2>${tx('ui.assistant.title')}</h2><p>${tx('ui.assistant.subtitle')}</p></div>
+        <div data-assistant-overview></div>`;
+}
+
+function assistantTopicList(title, topics, field) {
+    return `<section class="wx-assistant-list">
+        <h3>${tx(title)}</h3>
+        ${topics.length ? `<ul>${topics.map(topic => `<li>
+            <a href="#/thread/${Number(topic.id)}">${e(topic.title)}</a>
+            <small>${e(topic.category)} · ${e(relative(topic[field]))}</small>
+        </li>`).join('')}</ul>` : `<p>${tx('ui.assistant.empty')}</p>`}
+    </section>`;
+}
+
+async function loadAdminAssistant(overview) {
+    overview.innerHTML = `<p role="status">${tx('ui.common.loading_content')}</p>`;
+    const candidate = Number(state.route.query.get('assistant_topic'));
+    const topicId = Number.isSafeInteger(candidate) && candidate > 0 ? candidate : null;
+    try {
+        const data = await request('/api/admin/assistant' + (topicId ? '?topic=' + topicId : ''));
+        if (!overview.isConnected) return;
+        const topics = new Map([...data.unanswered, ...data.recent].map(topic => [topic.id, topic]));
+        if (data.selected) topics.set(data.selected.id, data.selected);
+        overview.innerHTML = `
+            <p class="wx-assistant-help">${data.model ? tx('ui.assistant.model', {model: data.model}) : tx('ui.assistant.setup')}</p>
+            ${topicId && !data.selected ? `<p class="wx-assistant-help" role="status">${tx('ui.assistant.public_only')}</p>` : ''}
+            ${data.model && topics.size ? `<form data-form="assistant-review" class="wx-assistant-form">
+                <label class="field"><span>${tx('ui.assistant.topic')}</span>
+                    <select name="topic">${[...topics.values()].map(topic => `<option value="${Number(topic.id)}"${topic.id === data.selected?.id ? ' selected' : ''}>${e(topic.title)}</option>`).join('')}</select>
+                </label>
+                <button class="button button-primary" type="submit">${icon('spark')}${tx('ui.assistant.analyze')}</button>
+                <div class="form-error" role="alert"></div>
+            </form>
+            <p class="wx-assistant-help" data-assistant-status role="status"></p>
+            <section class="wx-assistant-review" data-assistant-result hidden></section>` : ''}
+            <div class="wx-assistant-queues">
+                ${assistantTopicList('ui.assistant.unanswered', data.unanswered, 'created_at')}
+                ${assistantTopicList('ui.assistant.recent', data.recent, 'updated_at')}
+            </div>`;
+    } catch (error) {
+        if (overview.isConnected) overview.innerHTML = `<p role="alert">${e(error.message)}</p>
+            <button class="button button-secondary" type="button" data-action="assistant-retry">${tx('ui.common.retry')}</button>`;
+    }
+}
+
+async function reviewAssistantTopic(form, id) {
+    const overview = form.closest('[data-assistant-overview]');
+    const status = $('[data-assistant-status]', overview);
+    const result = $('[data-assistant-result]', overview);
+    const select = form.elements.topic;
+    result.hidden = true;
+    select.disabled = true;
+    status.textContent = tr('ui.assistant.analyzing');
+    try {
+        const data = await request(`/api/admin/assistant/topics/${id}/review`, {method: 'POST'});
+        if (!form.isConnected) return;
+        const {thread, review} = data;
+        const action = Object.hasOwn(assistantActions, review.action) ? assistantActions[review.action] : null;
+        assistantReviews.set(result, data);
+        result.innerHTML = `
+            <h3 tabindex="-1">${e(thread.title)}</h3>
+            <p class="wx-assistant-help">${tx('ui.assistant.sample', {sample: count(data.sampled_posts), total: count(data.total_posts)})}</p>
+            <h4>${tx('ui.assistant.summary')}</h4><p class="wx-assistant-text">${e(review.summary)}</p>
+            <h4>${action ? tx(action.label) : tx('ui.assistant.no_action')}</h4>
+            <p class="wx-assistant-text">${e(review.reason)}</p>
+            ${action ? `<button type="button" class="button button-secondary" data-action="assistant-apply">${tx('ui.assistant.review_action')}</button>` : ''}
+            <a class="button button-ghost" href="#/thread/${Number(thread.id)}">${tx('ui.assistant.open_topic')}</a>
+            ${review.draft ? `<label class="field wx-assistant-draft"><span>${tx('ui.assistant.draft')}</span>
+                <textarea rows="5" readonly>\n${e(review.draft)}</textarea></label>
+                <button type="button" class="button button-secondary" data-action="assistant-copy">${tx('ui.assistant.copy')}</button>` : ''}`;
+        result.hidden = false;
+        $('h3', result).focus();
+    } catch (error) {
+        if (form.isConnected) throw error;
+    } finally {
+        select.disabled = false;
+        status.textContent = '';
+    }
+}
+
+function confirmAssistantReview(button) {
+    const result = button.closest('[data-assistant-result]');
+    const data = assistantReviews.get(result);
+    const key = data?.review.action;
+    if (!Object.hasOwn(assistantActions, key)) return;
+    const {field, label} = assistantActions[key];
+    const action = tr(label);
+    confirmModal(action, tr('ui.assistant.confirm', {action, title: data.thread.title}), action, async () => {
+        await request(`/api/threads/${Number(data.thread.id)}`, {method: 'PATCH', body: {[field]: true}});
+        closeDialog();
+        assistantReviews.delete(result);
+        button.remove();
+        if (result.isConnected) $('h3', result).focus({preventScroll: true});
+        toast(tr('ui.assistant.applied'));
+    }, key === 'lock');
 }
 function adminSettings(){const s=state.admin.settings||state.bootstrap.settings;const stats=state.admin.stats||state.bootstrap.stats;return `<div class="admin-intro"><h2>${tx('ui.admin.settings_title')}</h2><p>${tx('ui.admin.settings_subtitle')}</p></div><div class="admin-metrics"><div class="admin-metric"><strong>${count(stats.users)}</strong><span>${e(noun(stats.users,'people'))}</span></div><div class="admin-metric"><strong>${count(stats.threads)}</strong><span>${e(noun(stats.threads,'topics'))}</span></div><div class="admin-metric"><strong>${count(stats.posts)}</strong><span>${e(noun(stats.posts,'posts'))}</span></div></div><form data-form="settings"><div class="form-error" role="alert"></div><label class="field"><span>${tx('ui.admin.site_name')}</span><input name="site_name" value="${e(s.site_name)}" required minlength="2" maxlength="80"></label><label class="field"><span>${tx('ui.admin.tagline')}</span><input name="tagline" value="${e(s.tagline)}" required maxlength="160"></label><label class="field"><span>${tx('ui.admin.welcome_title')}</span><input name="welcome_title" value="${e(s.welcome_title)}" required maxlength="180"></label><label class="field"><span>${tx('ui.admin.welcome_text')}</span><textarea name="welcome_text" required maxlength="500" style="min-height:90px">${e(s.welcome_text)}</textarea></label><div class="form-row"><label class="field"><span>${tx('ui.admin.theme')}</span><select name="theme">${['dark','midnight','light','system'].map(mode=>`<option value="${mode}" ${s.theme===mode?'selected':''}>${tx('ui.appearance.'+mode)}</option>`).join('')}</select></label><label class="field"><span>${tx('ui.admin.accent')}</span><select name="accent">${['blue','violet','cyan','green','amber','rose'].map(accent=>`<option value="${accent}" ${s.accent===accent?'selected':''}>${tx('ui.appearance.'+accent)}</option>`).join('')}</select></label></div><label class="checkbox-field"><input type="checkbox" name="registration_open" ${s.registration_open?'checked':''}><span>${tx('ui.admin.registration')}</span></label><div class="form-footer"><button class="button button-primary" type="submit">${icon('check')}${tx('ui.admin.save_settings')}</button></div></form>${state.admin.recent_actions?.length?`<h3 class="admin-section-heading">${tx('ui.admin.recent_actions')}</h3>${state.admin.recent_actions.slice(0,8).map(a=>`<div class="audit-row">${tx('ui.audit.'+a.action,{},a.action)}<time>${e(dateTitle(a.created_at))}</time></div>`).join('')}`:''}`;}
 function adminCategories(categories, query, access) {
@@ -2477,7 +2597,31 @@ case 'editor-preview':await toggleEditorPreview(button);break;
 case 'reports-filter':state.reportStatus=button.dataset.status;state.reportPage=1;await refreshReports();renderAdminView();break;
 case 'reports-page':state.reportPage=Number(button.dataset.page);await refreshReports();renderAdminView();break;
 case 'reports-review':await request(`/api/admin/message-reports/${id}`,{method:'PATCH',body:{status:button.dataset.status}});await refreshReports();renderAdminView();toast(tr('ui.reports.review_saved'));break;
-case 'admin-tab':state.adminTab=button.dataset.tab;renderAdminView();if(state.adminTab==='languages')await refreshLanguages();if(state.adminTab==='groups')await refreshGroups();if(state.adminTab==='message-reports')await refreshReports();if(state.route?.name==='admin')renderAdminView();break;
+case 'assistant-retry':await loadAdminAssistant(button.closest('[data-assistant-overview]'));break;
+case 'assistant-apply':confirmAssistantReview(button);break;
+case 'assistant-copy': {
+    const field = $('textarea', button.closest('[data-assistant-result]'));
+    if (await writeClipboardText(field.value)) toast(tr('ui.assistant.copied'));
+    else {
+        field.focus();
+        field.select();
+        toast(tr('ui.assistant.copy_selected'));
+    }
+    break;
+}
+case 'admin-tab':
+    state.adminTab = button.dataset.tab;
+    if (state.adminTab !== 'assistant' && state.route?.query.has('assistant_topic')) {
+        state.route.query.delete('assistant_topic');
+        history.replaceState(null, '', '#/admin' + (state.route.query.size ? '?' + state.route.query : ''));
+    }
+    renderAdminView();
+    if (state.adminTab === 'assistant') break;
+    if (state.adminTab === 'languages') await refreshLanguages();
+    if (state.adminTab === 'groups') await refreshGroups();
+    if (state.adminTab === 'message-reports') await refreshReports();
+    if (state.route?.name === 'admin') renderAdminView();
+    break;
 case 'toggle-plugin':await request(`/api/admin/plugins/${encodeURIComponent(button.dataset.id)}`,{method:'PATCH',body:{enabled:button.dataset.enabled!=='1'}});await loadBootstrap();await refreshAdmin();await Promise.allSettled([refreshShouts(true),refreshRankings()]);toast(tr('ui.admin.module_saved'));break;
 case 'ban-user':{const banned=button.dataset.banned==='1';const u=(state.adminUserMatches||state.admin.users).find(u=>u.id===id);confirmModal(banned?tr('ui.admin.unblock_title'):tr('ui.admin.block_title'),banned?tr('ui.admin.unblock_body',{name:u?.name||tr('ui.user.fallback')}):tr('ui.admin.block_body',{name:u?.name||tr('ui.user.fallback')}),banned?tr('ui.common.unblock'):tr('ui.common.block'),async()=>{await request(`/api/admin/users/${id}`,{method:'PATCH',body:{is_banned:!banned}});closeDialog();await refreshAdmin();if(state.adminUserMatches!==null){const result=await request('/api/admin/users/search?q='+encodeURIComponent(state.adminUserTerm));state.adminUserMatches=result.data;renderAdminView();}toast(banned?tr('ui.admin.access_restored'):tr('ui.admin.user_blocked'));},!banned);}break;
 case 'admin-users-reset':state.adminUserMatches=null;state.adminUserTerm='';renderAdminView();break;
@@ -2509,6 +2653,9 @@ case 'category-visibility': {
 document.addEventListener('click',async event=>{const button=event.target.closest('[data-action]');if(!button||button.disabled)return;if(button.tagName!=='A')event.preventDefault();if(button.dataset.busy==='1')return;const immediate=['toggle-menu','close-menu','appearance','reset-appearance','login','register','account','change-password','close-dialog','close-on-nav','new-topic','discard-draft','overwrite-draft','quick-search','thread-post-search','thread-post-search-result','thread-attachments','thread-attachment-post','sort','page','quote','edit-post','attach-post','preview-attachment','remove-post-attachment','delete-post','delete-thread','delete-shout','format','editor-preview','copy-code','wrap-code','message-reply','admin-tab','ban-user','group-delete','new-category','edit-category','category-visibility'];const busy=!immediate.includes(button.dataset.action);try{if(busy){button.dataset.busy='1';button.setAttribute('aria-busy','true');button.disabled=true;}await handleAction(button,event);}catch(err){toast(err.message,true);if(err.status===401){state.user=null;setUnreadMessages(0,-Infinity);authModal('login');}}finally{if(busy){button.dataset.busy='0';button.removeAttribute('aria-busy');button.disabled=false;}}});
 
 async function submitForm(form){const type=form.dataset.form;const values=Object.fromEntries(new FormData(form).entries());switch(type){
+case 'assistant-review':
+    await reviewAssistantTopic(form, Number(values.topic));
+    break;
 case 'thread-attachments':
     await loadThreadAttachments(form, values.q.trim());
     break;

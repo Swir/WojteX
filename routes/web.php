@@ -1,6 +1,6 @@
 <?php
 use Illuminate\Support\Facades\Route;
-use App\Http\Controllers\{AuthController,ForumController,CommunityController,AdminController,AttachmentController,InstallController,MybbImportController,LanguageController,PasswordRecoveryController,GroupController,PrivateMessageController,PrivateMessageReportAdminController,ThreadFollowController};
+use App\Http\Controllers\{AuthController,ForumController,CommunityController,AdminController,AttachmentController,InstallController,MybbImportController,LanguageController,PasswordRecoveryController,GroupController,PrivateMessageController,PrivateMessageReportAdminController,ThreadFollowController,ForumAssistantController};
 
 Route::get('/install',[InstallController::class,'show']);
 Route::post('/install',[InstallController::class,'store'])->middleware('throttle:5,1');
@@ -66,8 +66,11 @@ Route::middleware('installed')->group(function(){
             });
             Route::post('/shouts',[CommunityController::class,'shout'])->middleware('throttle:shout');
             Route::delete('/shouts/{id}',[CommunityController::class,'deleteShout'])->whereNumber('id');
+            Route::post('/admin/assistant/topics/{id}/review',[ForumAssistantController::class,'review'])->whereNumber('id')
+                ->middleware('throttle:5,1,forum-assistant');
             Route::prefix('admin')->middleware('admin')->group(function(){
                 Route::get('/',[AdminController::class,'show']);
+                Route::get('/assistant',[ForumAssistantController::class,'index']);
                 Route::get('/message-reports',[PrivateMessageReportAdminController::class,'index']);
                 Route::patch('/message-reports/{id}',[PrivateMessageReportAdminController::class,'review'])->whereNumber('id');
                 Route::get('/languages',[LanguageController::class,'index']);

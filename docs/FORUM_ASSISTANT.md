@@ -1,0 +1,21 @@
+# Asystent AI WojteX
+
+Wejdź w **Administracja → Asystent AI**. Zakładka pokazuje publiczne tematy najdłużej czekające na odpowiedź oraz niedawno aktywne dyskusje. Z menu moderacji publicznego wątku możesz otworzyć Asystenta z wybranym tematem.
+
+Po podłączeniu lokalnego modelu przycisk **Przeanalizuj** prosi o streszczenie, uzasadnienie i opcjonalny szkic odpowiedzi. Asystent pokazuje liczbę przeanalizowanych wpisów. Model otrzymuje pierwszy wpis i maksymalnie pięć ostatnich odpowiedzi, do 720 znaków z każdego wpisu. Zaznaczony szkic można skopiować i edytować przed publikacją.
+
+Jeśli Asystent proponuje przypięcie lub zamknięcie wątku, administrator może obejrzeć źródłową dyskusję i zatwierdzić zmianę. WojteX wykonuje zatwierdzoną zmianę przez standardową moderację i zapisuje ją w historii działań.
+
+## Konfiguracja na serwerze
+
+1. Uruchom Ollamę na tej samej maszynie co PHP. Ustaw dla procesu Ollamy `OLLAMA_HOST=127.0.0.1:11434` i `OLLAMA_NO_CLOUD=1`. [Konfiguracja Ollamy](https://docs.ollama.com/faq#how-do-i-disable-ollamas-cloud-features)
+2. Pobierz lokalny model, na przykład poleceniem `ollama pull qwen2.5:3b`. [Katalog Qwen2.5](https://ollama.com/library/qwen2.5)
+3. W pliku `.env` instalacji WojteX wpisz nazwę pobranego modelu. Jeśli używasz pamięci podręcznej konfiguracji Laravel, wykonaj potem `php artisan config:clear`.
+
+```dotenv
+WOJTEX_AI_MODEL=qwen2.5:3b
+WOJTEX_AI_PORT=11434
+WOJTEX_AI_TIMEOUT=25
+```
+
+Zakładka i kolejki działają przy pustym `WOJTEX_AI_MODEL`. Analiza wymaga działającej Ollamy i pobranego modelu. Przy wolniejszym sprzęcie dostosuj limit odpowiedzi do czasu, jaki serwer WWW może czekać na PHP. PHP łączy się z modelem przez adres pętli zwrotnej i wysyła wyłącznie próbkę treści z publicznego tematu.
