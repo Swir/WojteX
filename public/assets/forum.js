@@ -1286,7 +1286,19 @@ async function loadAdminAssistant(overview) {
                 <p class="wx-assistant-help" data-assistant-model-status role="status"></p>
             </div>` : ''}
             ${topicId && !data.selected ? `<p class="wx-assistant-help" role="status">${tx('ui.assistant.public_only')}</p>` : ''}
-            ${data.model && topics.size ? `<form data-form="assistant-review" class="wx-assistant-form">
+            ${data.model && topics.size ? `<details class="wx-assistant-topic-search">
+                <summary>${tx('ui.assistant.search_topic')}</summary>
+                <form data-form="assistant-topic-search" class="wx-assistant-form">
+                    <label class="field"><span>${tx('ui.compose.topic_title')}</span>
+                        <input type="search" name="q" minlength="2" maxlength="150" required autocomplete="off">
+                    </label>
+                    <button type="submit" class="button button-secondary">${icon('search')}${tx('ui.thread_search.submit')}</button>
+                    <div class="form-error" role="alert"></div>
+                </form>
+                <p class="wx-assistant-help" data-assistant-topic-search-status role="status"></p>
+                <ul class="wx-thread-search-results" data-assistant-topic-search-results></ul>
+            </details>
+            <form data-form="assistant-review" class="wx-assistant-form">
                 <label class="field"><span>${tx('ui.assistant.topic')}</span>
                     <select name="topic">${[...topics.values()].map(topic => `<option value="${Number(topic.id)}"${topic.id === data.selected?.id ? ' selected' : ''}>${e(topic.title)}</option>`).join('')}</select>
                 </label>
@@ -1320,6 +1332,43 @@ async function checkAssistantModel(button) {
         status.textContent = '';
         if (button.isConnected) throw error;
     }
+}
+
+async function searchAssistantTopics(form, term) {
+    if (Array.from(term).length < 2) throw new Error(tr('ui.thread_search.minimum'));
+    const panel = form.closest('.wx-assistant-topic-search');
+    const status = $('[data-assistant-topic-search-status]', panel);
+    const rows = $('[data-assistant-topic-search-results]', panel);
+    rows.replaceChildren();
+    status.textContent = tr('ui.quick_search.loading');
+    try {
+        const {data} = await request('/api/admin/assistant/topics?' + new URLSearchParams({q: term}));
+        if (!form.isConnected) return;
+        rows.innerHTML = data.map(topic => `<li>
+            <button type="button" class="wx-search-result wx-assistant-topic-choice" data-action="assistant-topic-select" data-id="${Number(topic.id)}">
+                ${icon('message')}<span><strong>${e(topic.title)}</strong><small>${e(topic.category)}</small></span>${icon('arrow-right')}
+            </button>
+        </li>`).join('');
+        status.textContent = data.length ? tr('ui.assistant.search_results', {count: counted(data.length, 'topics')})
+            : tr('ui.assistant.search_empty');
+    } catch (error) {
+        status.textContent = '';
+        if (form.isConnected) throw error;
+    }
+}
+
+function selectAssistantTopic(button) {
+    const panel = button.closest('.wx-assistant-topic-search');
+    const select = $('[data-form="assistant-review"] select', panel.closest('[data-assistant-overview]'));
+    if (select.disabled) return;
+    const title = $('strong', button).textContent;
+    const id = button.dataset.id;
+    const current = Array.from(select.options).find(option => option.value === id);
+    if (current) current.textContent = title;
+    else select.add(new Option(title, id));
+    select.value = id;
+    panel.open = false;
+    select.focus();
 }
 
 async function reviewAssistantTopic(form, id) {
@@ -2653,6 +2702,7 @@ case 'reports-page':state.reportPage=Number(button.dataset.page);await refreshRe
 case 'reports-review':await request(`/api/admin/message-reports/${id}`,{method:'PATCH',body:{status:button.dataset.status}});await refreshReports();renderAdminView();toast(tr('ui.reports.review_saved'));break;
 case 'assistant-retry':await loadAdminAssistant(button.closest('[data-assistant-overview]'));break;
 case 'assistant-model-check':await checkAssistantModel(button);break;
+case 'assistant-topic-select':selectAssistantTopic(button);break;
 case 'assistant-apply':confirmAssistantReview(button);break;
 case 'assistant-use-draft':await useAssistantDraft(button, id);break;
 case 'assistant-copy': {
@@ -2709,6 +2759,9 @@ case 'category-visibility': {
 document.addEventListener('click',async event=>{const button=event.target.closest('[data-action]');if(!button||button.disabled)return;if(button.tagName!=='A')event.preventDefault();if(button.dataset.busy==='1')return;const immediate=['toggle-menu','close-menu','appearance','reset-appearance','login','register','account','change-password','close-dialog','close-on-nav','new-topic','discard-draft','overwrite-draft','quick-search','thread-post-search','thread-post-search-result','thread-attachments','thread-attachment-post','sort','page','quote','edit-post','attach-post','preview-attachment','remove-post-attachment','delete-post','delete-thread','delete-shout','format','editor-preview','copy-code','wrap-code','message-reply','admin-tab','ban-user','group-delete','new-category','edit-category','category-visibility'];const busy=!immediate.includes(button.dataset.action);try{if(busy){button.dataset.busy='1';button.setAttribute('aria-busy','true');button.disabled=true;}await handleAction(button,event);}catch(err){toast(err.message,true);if(err.status===401){state.user=null;setUnreadMessages(0,-Infinity);authModal('login');}}finally{if(busy){button.dataset.busy='0';button.removeAttribute('aria-busy');button.disabled=false;}}});
 
 async function submitForm(form){const type=form.dataset.form;const values=Object.fromEntries(new FormData(form).entries());switch(type){
+case 'assistant-topic-search':
+    await searchAssistantTopics(form, values.q.trim());
+    break;
 case 'assistant-review':
     await reviewAssistantTopic(form, Number(values.topic));
     break;

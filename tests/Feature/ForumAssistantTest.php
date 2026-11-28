@@ -152,6 +152,34 @@ class ForumAssistantTest extends TestCase
         }
     }
 
+    public function test_assistant_searches_public_titles_outside_the_review_queues(): void
+    {
+        $admin = User::factory()->create(['role' => 'admin']);
+        $moderator = User::factory()->create(['role' => 'moderator']);
+        $public = $this->category('Help');
+        $older = $this->topic($admin, $public, 'Archive progress 100%_stable');
+        $newer = $this->topic($admin, $public, 'New progress 100%_stable');
+        $other = $this->topic($admin, $public, 'Unrelated progress 100AAstable');
+        $this->postBody($admin, $other, 'Only the post body contains 100%_stable.');
+        $private = $this->category('Internal', true);
+        $this->topic($admin, $this->category('Internal results', false, $private), 'Internal 100%_stable');
+        DB::table('threads')->where('id', $older)->update(['updated_at' => now()->subYears(5)]);
+        $this->postBody($admin, $older, 'An old reply.');
+        for ($index = 1; $index <= 8; $index++) $this->topic($admin, $public, 'Recent public topic '.$index);
+        Http::fake();
+
+        $search = self::OVERVIEW.'/topics?q='.rawurlencode('%_');
+        $this->getJson($search)->assertUnauthorized();
+        $this->actingAs($moderator)->getJson($search)->assertForbidden();
+        $this->actingAs($admin)->getJson(self::OVERVIEW)->assertOk()->assertDontSee('Archive progress');
+        $this->getJson($search)->assertOk()->assertExactJson(['data' => [
+            ['id' => $newer, 'title' => 'New progress 100%_stable', 'category' => 'Help'],
+            ['id' => $older, 'title' => 'Archive progress 100%_stable', 'category' => 'Help'],
+        ]]);
+        $this->getJson(self::OVERVIEW.'/topics?q=a')->assertUnprocessable();
+        Http::assertNothingSent();
+    }
+
     private function reviewUrl(int $topic): string
     {
         return self::OVERVIEW.'/topics/'.$topic.'/review';

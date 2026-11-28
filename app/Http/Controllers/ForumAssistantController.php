@@ -5,6 +5,8 @@ namespace App\Http\Controllers;
 use App\Services\AdminAccess;
 use App\Services\ForumAssistant;
 use App\Services\ForumService;
+use App\Services\ThreadSearchQuery;
+use Illuminate\Database\Query\Builder;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
@@ -14,8 +16,7 @@ final class ForumAssistantController extends Controller
     public function index(Request $request, ForumAssistant $assistant)
     {
         $data = $request->validate(['topic' => 'nullable|integer|min:1']);
-        $topics = ForumService::visibleThreads(null)
-            ->join('categories as category', 'category.id', '=', 't.category_id')
+        $topics = $this->publicTopics()
             ->select('t.id', 't.title', 't.is_locked', 't.is_pinned', 't.created_at', 't.updated_at', 'category.name as category');
         $unanswered = (clone $topics)->where('t.is_locked', false)
             ->whereRaw('(SELECT COUNT(*) FROM posts WHERE posts.thread_id = t.id) = 1')
@@ -29,6 +30,18 @@ final class ForumAssistantController extends Controller
             'recent' => $recent->map($this->threadData(...)),
             'selected' => $selected ? $this->threadData($selected) : null,
         ])->header('Cache-Control', 'private, no-store');
+    }
+
+    public function searchTopics(Request $request)
+    {
+        $data = $request->validate(['q' => 'required|string|min:2|max:150']);
+        $topics = ThreadSearchQuery::applyTitle($this->publicTopics(), $data['q'])
+            ->orderByDesc('t.updated_at')->orderByDesc('t.id')->limit(12)
+            ->get(['t.id', 't.title', 'category.name as category']);
+
+        return response()->json(['data' => $topics->map(static fn ($topic) => [
+            'id' => (int) $topic->id, 'title' => $topic->title, 'category' => $topic->category,
+        ])])->header('Cache-Control', 'private, no-store');
     }
 
     public function review(Request $request, ForumAssistant $assistant, int $id)
@@ -80,6 +93,11 @@ final class ForumAssistantController extends Controller
     {
         return ForumService::visibleThreads(null)->where('t.id', $id)->first()
             ?? abort(404, __('server.thread_unavailable'));
+    }
+
+    private function publicTopics(): Builder
+    {
+        return ForumService::visibleThreads(null)->join('categories as category', 'category.id', '=', 't.category_id');
     }
 
     private function threadData(object $thread): array

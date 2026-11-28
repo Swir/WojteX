@@ -1,6 +1,6 @@
 # Asystent AI WojteX
 
-Wejdź w **Administracja → Asystent AI**. Zakładka pokazuje publiczne tematy najdłużej czekające na odpowiedź oraz niedawno aktywne dyskusje. Z menu moderacji publicznego wątku możesz otworzyć Asystenta z wybranym tematem.
+Wejdź w **Administracja → Asystent AI**. Zakładka pokazuje publiczne tematy najdłużej czekające na odpowiedź oraz niedawno aktywne dyskusje. Przy skonfigurowanym modelu wybierz **Szukaj tematu po tytule**, aby znaleźć też starszy wątek. Z menu moderacji publicznego wątku możesz otworzyć Asystenta z wybranym tematem.
 
 Po podłączeniu lokalnego modelu przycisk **Przeanalizuj** prosi o streszczenie, uzasadnienie i opcjonalny szkic odpowiedzi. Asystent pokazuje liczbę przeanalizowanych wpisów. Model otrzymuje pierwszy wpis i maksymalnie pięć ostatnich odpowiedzi, do 720 znaków z każdego wpisu. Przycisk **Użyj w odpowiedzi** dopisuje tekst do szkicu w tej przeglądarce i otwiera edytor. Tekst można też skopiować.
 
