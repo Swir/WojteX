@@ -277,6 +277,8 @@
   "ui.post.reply_attachments_skipped": "Odpowiedź została opublikowana. Pliki możesz dodać przyciskiem pod wpisem.",
   "ui.post.own_reaction": "Nie można reagować na własny wpis",
   "ui.post.quote": "Cytuj",
+  "ui.post.expand_quote": "Pokaż długi cytat",
+  "ui.post.collapse_quote": "Zwiń cytat",
   "ui.post.quote_selection": "Cytuj zaznaczenie",
   "ui.post.quote_source": "Wpis użytkownika :name",
   "ui.post.quote_too_long": "Ten cytat przekroczyłby limit długości odpowiedzi.",

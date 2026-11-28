@@ -741,7 +741,9 @@ async function renderThread(id,token){
         }).join('')}</div>
         ${pagination(r.page||1,r.last_page||1,r.total_posts||r.posts?.length||0,'posts')}${replyForm(t)}`;
 
-    addCodeControls($('#view'));
+    const view = $('#view');
+    collapseLongQuotes(view);
+    addCodeControls(view);
     const reply = $('#reply-panel form[data-form="reply"]');
     if (reply) bindDraft(reply, id);
 
@@ -2013,6 +2015,20 @@ async function writeClipboardText(value) {
         // A browser can expose the clipboard API while denying access to it.
     }
     return false;
+}
+
+function collapseLongQuotes(root) {
+    for (const quote of $$('.post-body blockquote', root)) {
+        if (quote.parentElement.closest('blockquote, .wx-long-quote')) continue;
+        if (quote.textContent.trim().length <= 600 && $$('p, li, pre, br', quote).length <= 8) continue;
+
+        const disclosure = document.createElement('details');
+        disclosure.className = 'wx-long-quote';
+        const summary = document.createElement('summary');
+        summary.innerHTML = `<span class="wx-long-quote-expand">${tx('ui.post.expand_quote')}</span><span class="wx-long-quote-collapse">${tx('ui.post.collapse_quote')}</span>`;
+        quote.before(disclosure);
+        disclosure.append(summary, quote);
+    }
 }
 
 let nextCodeBlockId = 0;
