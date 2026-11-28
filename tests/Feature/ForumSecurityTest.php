@@ -298,6 +298,35 @@ class ForumSecurityTest extends TestCase
         $this->actingAs($owner)->getJson($url)->assertOk()->assertJsonPath('data.0.id', $first);
     }
 
+    public function test_post_number_resolves_to_a_stable_post_id_on_the_correct_page(): void
+    {
+        $owner = $this->user('admin');
+        $category = $this->category();
+        [$thread, $first] = $this->thread($owner, $category);
+        $posts = [$first];
+        for ($number = 2; $number <= 42; $number++) {
+            if ($number === 40) $this->thread($owner, $category, 'Unrelated discussion');
+            $posts[] = $this->makePost($owner, $thread, 'Numbered post '.$number);
+        }
+        $url = '/api/threads/'.$thread;
+
+        $this->getJson($url.'?number=40')->assertOk()
+            ->assertJsonPath('page', 1)->assertJsonPath('target_post_id', $posts[39]);
+        $this->getJson($url.'?number=41&page=1&latest=1')->assertOk()
+            ->assertJsonPath('page', 2)->assertJsonPath('target_post_id', $posts[40]);
+        $this->getJson($url.'?post='.$posts[41].'&number=40')->assertOk()
+            ->assertJsonPath('target_post_id', $posts[41]);
+        $this->getJson($url.'?number=0')->assertUnprocessable()->assertJsonValidationErrors('number');
+
+        DB::table('posts')->where('id', $posts[1])->delete();
+        $this->getJson($url.'?number=41')->assertOk()->assertJsonPath('target_post_id', $posts[41]);
+        $this->getJson($url.'?post='.$posts[40])->assertOk()
+            ->assertJsonPath('page', 1)->assertJsonPath('target_post_id', $posts[40]);
+        $this->getJson($url.'?number=42')->assertNotFound();
+        DB::table('categories')->where('id', $category)->update(['is_private' => true]);
+        $this->getJson($url.'?number=41')->assertNotFound();
+    }
+
     public function test_latest_post_opens_the_final_page_and_obeys_normal_topic_access(): void
     {
         $owner = $this->user('admin');
