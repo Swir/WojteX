@@ -1770,6 +1770,55 @@ function clearPublishedDraft(form, submitted) {
 
 let quickSearchTimer;
 let quickSearchRequest;
+const quickSearchHistoryLimit = 5;
+
+function quickSearchHistoryKey() {
+    const user = state.user;
+    const account = user ? `${user.id}.${encodeURIComponent(user.created_at || '')}` : 'guest';
+    return 'wojtex.search.history.v1.' + account;
+}
+
+function readQuickSearchHistory() {
+    try {
+        const terms = JSON.parse(localStorage.getItem(quickSearchHistoryKey()));
+        return Array.isArray(terms) ? terms.filter(term => typeof term === 'string' && term.trim() && term.length <= 150)
+            .slice(0, quickSearchHistoryLimit) : [];
+    } catch (_) {
+        return [];
+    }
+}
+
+function rememberQuickSearch(term) {
+    if (term.length > 150) return;
+    const previous = readQuickSearchHistory().filter(value => value.toLowerCase() !== term.toLowerCase());
+    try {
+        localStorage.setItem(quickSearchHistoryKey(), JSON.stringify([term, ...previous].slice(0, quickSearchHistoryLimit)));
+    } catch (_) {
+        // Full search also works when browser storage is unavailable.
+    }
+}
+
+function renderQuickSearchHistory() {
+    const section = $('[data-quick-history]', quickSearchDialog);
+    const terms = $('#quick-search-input', quickSearchDialog).value.trim() ? [] : readQuickSearchHistory();
+    section.hidden = !terms.length;
+    $('ul', section).innerHTML = terms.map(term =>
+        quickSearchLink('#/search?' + new URLSearchParams({q: term}), term, 'clock')
+    ).join('');
+}
+
+function clearQuickSearchHistory() {
+    const status = $('[data-quick-history-status]', quickSearchDialog);
+    try {
+        localStorage.removeItem(quickSearchHistoryKey());
+    } catch (_) {
+        status.textContent = tr('ui.quick_search.history_clear_failed');
+        return;
+    }
+    $('#quick-search-input', quickSearchDialog).focus();
+    renderQuickSearchHistory();
+    status.textContent = tr('ui.quick_search.history_cleared');
+}
 
 function stopQuickSearch() {
     clearTimeout(quickSearchTimer);
@@ -1796,7 +1845,15 @@ function openQuickSearch() {
             <div class="wx-search-field">${icon('search')}
                 <input type="search" id="quick-search-input" placeholder="${tx('ui.quick_search.placeholder')}" maxlength="150" autocomplete="off" autofocus>
             </div>
+            <p class="wx-search-status" data-quick-history-status role="status"></p>
             <div class="wx-search-groups">
+                <section data-quick-history aria-labelledby="quick-history-title" hidden>
+                    <div class="wx-search-history-heading">
+                        <h3 id="quick-history-title">${tx('ui.quick_search.history')}</h3>
+                        <button type="button" class="button button-ghost button-small" data-quick-clear-history>${tx('ui.quick_search.clear_history')}</button>
+                    </div>
+                    <ul></ul>
+                </section>
                 <section data-quick-destinations aria-labelledby="quick-destinations-title">
                     <h3 id="quick-destinations-title">${tx('ui.quick_search.destinations')}</h3><ul></ul>
                 </section>
@@ -1829,6 +1886,8 @@ function openQuickSearch() {
 
 function updateQuickSearch() {
     stopQuickSearch();
+    $('[data-quick-history-status]', quickSearchDialog).textContent = '';
+    renderQuickSearchHistory();
     const term = $('#quick-search-input', quickSearchDialog).value.trim();
     const matching = term.toLocaleLowerCase(activeLocale());
     const categories = state.bootstrap?.categories || [];
@@ -1883,6 +1942,7 @@ quickSearchDialog.addEventListener('submit', event => {
     event.preventDefault();
     const term = $('#quick-search-input', quickSearchDialog).value.trim();
     if (!term) return;
+    rememberQuickSearch(term);
     quickSearchDialog.close();
     location.hash = '/search?' + new URLSearchParams({q: term});
     $('#main-content').focus();
@@ -1892,7 +1952,10 @@ quickSearchDialog.addEventListener('close', () => {
 });
 quickSearchDialog.addEventListener('click', event => {
     if (event.target.closest('[data-quick-close]')) quickSearchDialog.close();
-    if (event.target.closest('[data-quick-link]') && !event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey) {
+    if (event.target.closest('[data-quick-clear-history]')) clearQuickSearchHistory();
+    const link = event.target.closest('[data-quick-link]');
+    if (link && !event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey) {
+        if (link.closest('[data-quick-history]')) rememberQuickSearch($('strong', link).textContent);
         quickSearchDialog.close();
         $('#main-content').focus();
     }
