@@ -344,6 +344,7 @@
   "ui.editor.code": "Wstaw kod",
   "ui.editor.quote": "Cytat",
   "ui.editor.list": "Lista",
+  "ui.editor.numbered_list": "Lista numerowana",
   "ui.editor.bold_text": "pogrubiony tekst",
   "ui.editor.text": "tekst",
   "ui.editor.link_text": "opis linku",
