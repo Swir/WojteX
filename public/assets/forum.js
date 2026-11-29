@@ -248,6 +248,7 @@ async function navigate() {
     const pendingRead = finishReadTracking();
     const token = ++state.viewToken;
     const route = routeInfo();
+    const unreadJump = route.name === 'thread' && route.id === state.thread?.thread.id && route.query.get('unread') === '1';
     const focused = document.activeElement;
     const followingFocus = route.name === 'following' && focused?.closest('.wx-follow-filters')
         ? (focused.id ? '#' + focused.id : '.wx-follow-filters nav [aria-current="page"]')
@@ -275,7 +276,7 @@ async function navigate() {
     if (dialog.open && $('[data-form="thread-post-search"], [data-form="thread-attachments"], [data-form="post-jump"]', dialog)) closeDialog();
     $('#workspace-grid').classList.toggle('chat-view', route.name === 'chat');
     try {
-        if (route.name === 'following' && pendingRead) {
+        if ((route.name === 'following' || unreadJump) && pendingRead) {
             await pendingRead;
             if (token !== state.viewToken) return;
         }
@@ -724,6 +725,7 @@ async function renderThread(id,token){
             <div class="topic-meta">${avatar(t.author,'small')}<span class="author-name">${e(t.author?.name||tr('ui.user.fallback'))}</span><span class="meta-dot">·</span><time title="${e(dateTitle(t.created_at))}">${e(relative(t.created_at))}</time><span class="meta-dot">·</span><span>${e(counted(t.views,'views'))}</span></div>
             <div class="thread-head-actions">
                 ${canReply?`<button class="button button-primary" data-action="focus-reply">${icon('message')}${tx('ui.topic.reply')}</button>`:''}
+                <a class="button button-secondary" href="#/thread/${id}?unread=1" data-action="thread-first-unread"${r.follow?.first_unread_post_id ? '' : ' hidden'}>${icon('spark')}${tx('ui.follow.jump_unread')}</a>
                 ${r.page > 1 ? `<button type="button" class="button button-secondary" data-action="page" data-page="1">${icon('arrow-left')}${tx('ui.topic.first_page')}</button>` : ''}
                 ${r.total_posts > 1 ? `<a class="button button-secondary" href="#/thread/${id}?latest=1">${icon('chevron-down')}${tx('ui.topic.latest_post')}</a>` : ''}
                 ${r.total_posts > 1 ? `<button type="button" class="button button-secondary" data-action="post-jump">${icon('list')}${tx('ui.topic.jump_to_post')}</button>` : ''}
@@ -783,6 +785,11 @@ function followButtonContent(follow) {
     return icon('bell') + (follow ? tx('ui.follow.following') : tx('ui.follow.follow'));
 }
 
+function updateThreadUnreadJump(follow) {
+    const link = $('.thread-head [data-action="thread-first-unread"]');
+    if (link) link.hidden = !follow?.first_unread_post_id;
+}
+
 let readTracker = null;
 
 function finishReadTracking() {
@@ -814,12 +821,15 @@ function trackThreadReads(detail) {
         const through = posts[cursor - 1]?.id;
         if (!through || through === lastSent) return pending;
         lastSent = through;
-        pending = Promise.resolve(pending).then(() => {
+        pending = Promise.resolve(pending).then(async () => {
             if (state.user?.id !== viewerId || state.csrf !== csrf) return;
             // Background acknowledgments must not retry with another session's CSRF token.
-            return request(`/api/threads/${detail.thread.id}/follow/read`, {
+            const {follow} = await request(`/api/threads/${detail.thread.id}/follow/read`, {
                 method: 'PUT', body: {post_id: through}, keepalive: true, signal: AbortSignal.timeout(4500)
             }, true);
+            if (state.thread === detail && state.user?.id === viewerId && readTracker?.observer === observer) {
+                updateThreadUnreadJump(follow);
+            }
         }).catch(() => {
             if (lastSent === through) lastSent = 0;
         });
@@ -2920,6 +2930,12 @@ case 'discard-draft':discardDraft(button.closest('form'));break;
 case 'overwrite-draft':saveDraft(button.closest('form'), true);break;
 case 'quick-search':openQuickSearch();break;
 case 'thread-post-search':openThreadPostSearch();break;
+case 'thread-first-unread':
+    if (button.hash === location.hash && !event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey) {
+        event.preventDefault();
+        await navigate();
+    }
+    break;
 case 'thread-post-search-more': {
     const form = button.form;
     await loadThreadPostSearch(form, {term: form.dataset.query, author: form.dataset.author, sort: form.dataset.sort}, Number(button.dataset.cursor));
@@ -3038,6 +3054,7 @@ case 'follow-thread': {
     if (detail !== state.thread) break;
     finishReadTracking();
     detail.follow = follow;
+    updateThreadUnreadJump(follow);
     button.setAttribute('aria-pressed', String(Boolean(follow)));
     button.innerHTML = followButtonContent(follow);
     trackThreadReads(detail);

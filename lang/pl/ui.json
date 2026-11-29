@@ -49,6 +49,7 @@
   "ui.follow.category_caught_up": "W tym dziale nie ma nowych odpowiedzi.",
   "ui.follow.unread": "Z nowymi odpowiedziami",
   "ui.follow.new_replies": "Nowe odpowiedzi",
+  "ui.follow.jump_unread": "Do pierwszego nieprzeczytanego wpisu",
   "ui.follow.mark_read": "Oznacz jako przeczytany",
   "ui.follow.mark_read_label": "Oznacz wątek „:title” jako przeczytany",
   "ui.follow.marked_read": "Wątek oznaczono jako przeczytany.",

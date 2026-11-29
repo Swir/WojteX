@@ -49,6 +49,7 @@
   "ui.follow.category_caught_up": "There are no new replies in this category.",
   "ui.follow.unread": "With new replies",
   "ui.follow.new_replies": "New replies",
+  "ui.follow.jump_unread": "Go to first unread post",
   "ui.follow.mark_read": "Mark as read",
   "ui.follow.mark_read_label": "Mark topic “:title” as read",
   "ui.follow.marked_read": "Topic marked as read.",
