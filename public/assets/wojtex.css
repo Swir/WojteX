@@ -408,6 +408,7 @@
 .editor-toolbar button[data-format]:disabled { opacity: .45; cursor: default; }
 .wx-editor-preview { padding: 18px; min-height: 160px; }
 .wx-editor-preview-status { margin: 0; color: var(--muted); }
+.wx-editor-preview [data-action="editor-preview-retry"] { margin-top: 12px; min-height: 44px; }
 .wx-editor-preview .post-body { margin: 0; }
 .wx-editor-preview .post-body table { display: block; max-width: 100%; overflow: auto; }
 .wx-editor-preview [data-preview-content]:empty { display: none; }

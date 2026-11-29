@@ -1027,6 +1027,7 @@ ${e(body)}</textarea>
         <p class="wx-editor-count" id="${countId}"${editorBodyLimit - body.length <= 1000 ? ' data-near-limit' : ''}>${e(editorCount(body.length))}</p>
         <div class="wx-editor-preview" id="${previewId}" data-editor-preview hidden>
             <p class="wx-editor-preview-status" data-preview-status role="status"></p>
+            <button type="button" class="button button-secondary" data-action="editor-preview-retry" hidden>${tx('ui.common.retry')}</button>
             <div class="post-body" data-preview-content></div>
         </div>
     </div>`;
@@ -1058,16 +1059,21 @@ function setEditorPreview(editor, open) {
 
 async function toggleEditorPreview(button) {
     const editor = button.closest('.editor');
-    const textarea = $('textarea', editor);
     if (button.getAttribute('aria-expanded') === 'true') {
         setEditorPreview(editor, false);
-        textarea.focus();
+        $('textarea', editor).focus();
         return;
     }
+    setEditorPreview(editor, true);
+    await loadEditorPreview(editor);
+}
 
+async function loadEditorPreview(editor) {
+    const textarea = $('textarea', editor);
     const status = $('[data-preview-status]', editor);
     const output = $('[data-preview-content]', editor);
-    setEditorPreview(editor, true);
+    const retry = $('[data-action="editor-preview-retry"]', editor);
+    retry.hidden = true;
     status.classList.remove('sr-only');
     output.replaceChildren();
     if (!textarea.value.trim()) {
@@ -1095,6 +1101,7 @@ async function toggleEditorPreview(button) {
     } catch (err) {
         if (editor.isConnected && editorPreviews.get(editor) === controller) {
             status.textContent = err.status === 429 ? err.message : tr('ui.editor.preview_failed');
+            retry.hidden = false;
         }
     } finally {
         if (editorPreviews.get(editor) === controller) editorPreviews.delete(editor);
@@ -3235,6 +3242,12 @@ case 'delete-thread':confirmModal(tr('ui.topic.delete_title'),tr('ui.topic.delet
 case 'delete-shout':confirmModal(tr('ui.shout.delete_title'),tr('ui.shout.delete_body'),tr('ui.shout.delete_button'),async()=>{await request(`/api/shouts/${id}`,{method:'DELETE'});state.shouts=state.shouts.filter(s=>s.id!==id);paintShouts();closeDialog();toast(tr('ui.shout.deleted'));});break;
 case 'format':formatEditor(button);break;
 case 'editor-preview':await toggleEditorPreview(button);break;
+case 'editor-preview-retry': {
+    const editor = button.closest('.editor');
+    $('[data-action="editor-preview"]', editor).focus();
+    await loadEditorPreview(editor);
+    break;
+}
 case 'reports-filter':state.reportStatus=button.dataset.status;state.reportPage=1;await refreshReports();renderAdminView();break;
 case 'reports-page':state.reportPage=Number(button.dataset.page);await refreshReports();renderAdminView();break;
 case 'reports-review':await request(`/api/admin/message-reports/${id}`,{method:'PATCH',body:{status:button.dataset.status}});await refreshReports();renderAdminView();toast(tr('ui.reports.review_saved'));break;
