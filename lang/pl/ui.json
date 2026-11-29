@@ -255,6 +255,7 @@
   "ui.feed.saved_login_help": "Zaloguj się, aby zapisywać dyskusje i wracać do nich na dowolnym urządzeniu.",
   "ui.feed.private_notice": "Ten dział jest prywatny. Dostęp mają administratorzy i moderatorzy.",
   "ui.feed.search_results": "Wyniki wyszukiwania",
+  "ui.feed.matching_post": "Pasujący wpis",
   "ui.feed.saved_discussions": "Zapisane dyskusje",
   "ui.feed.recently_saved": "Ostatnio zapisane",
   "ui.feed.saved_latest_activity": "Ostatnia aktywność",

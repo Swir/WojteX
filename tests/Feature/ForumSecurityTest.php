@@ -99,7 +99,9 @@ class ForumSecurityTest extends TestCase
         $this->thread($author, $public, 'nickXname change');
         [$escape] = $this->thread($author, $public, 'hello!world');
         $this->thread($author, $public, 'helloXworld');
-        [$body] = $this->thread($author, $public, 'Generic discussion', false, 'body*mark in this reply');
+        [$body] = $this->thread($author, $public, 'Generic discussion', false, 'Original introduction');
+        $matchingReply = $this->makePost($author, $body, str_repeat('Context ', 42).'body*mark in this reply.');
+        $this->makePost($author, $body, 'body*mark in a newer reply');
         $this->thread($author, $private, '100% private', false, 'body*mark secret');
 
         foreach ([
@@ -115,6 +117,12 @@ class ForumSecurityTest extends TestCase
             $this->assertEqualsCanonicalizing($expected, array_column($response->json('data'), 'id'), $term);
             $this->assertSame(count($expected), $response->json('total'), $term);
         }
+        $match = $this->getJson('/api/threads?q='.rawurlencode('BODY*MARK'))->assertOk()
+            ->assertJsonPath('data.0.id', $body)->assertJsonPath('data.0.matching_post.id', $matchingReply)
+            ->assertJsonPath('data.0.excerpt', 'Original introduction');
+        $this->assertStringStartsWith('…', $match->json('data.0.matching_post.excerpt'));
+        $this->assertStringContainsString('body*mark in this reply.', $match->json('data.0.matching_post.excerpt'));
+        $this->getJson('/api/threads?q=hello%21')->assertOk()->assertJsonMissingPath('data.0.matching_post');
     }
 
     public function test_topic_creation_order_combines_search_and_category_with_pins_and_stable_ties(): void

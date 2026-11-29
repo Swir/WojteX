@@ -1,6 +1,7 @@
 <?php
 namespace App\Http\Controllers;
 
+use App\Models\User;
 use App\Services\ForumService as Forum;
 use App\Services\ExtensionRegistry;
 use App\Services\LanguageRegistry;
@@ -19,6 +20,7 @@ use Illuminate\Database\Query\Expression;
 use Illuminate\Database\Query\JoinClause;
 use Illuminate\Http\Request;
 use Illuminate\Pagination\LengthAwarePaginator;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Storage;
@@ -68,14 +70,15 @@ class ForumController extends Controller
             'unread' => 'nullable|boolean',
         ]);
         $sort = $data['sort'] ?? 'latest';
+        $term = trim($data['q'] ?? '');
         $bookmarked = $request->boolean('bookmarked');
         $user = $request->user();
         $query = Forum::threadQuery($user);
         if (!empty($data['category'])) $query->where('t.category_id', $data['category']);
-        if (ThreadSearchQuery::shouldSearch($data['q'] ?? null)) {
+        if ($term !== '') {
             // Search literal text within visible threads; SQL wildcard characters
             // supplied by visitors must not expand into accidental full scans.
-            $query = ThreadSearchQuery::apply($query, $data['q']);
+            $query = ThreadSearchQuery::apply($query, $term);
         }
         if ($bookmarked) {
             abort_unless($user, 401, __('server.bookmarks_login'));
@@ -97,7 +100,28 @@ class ForumController extends Controller
             $query->orderByDesc($sort === 'newest' ? 't.created_at' : 't.updated_at')->orderByDesc('t.id');
         }
         $page = $query->paginate(15);
-        return response()->json(['data'=>Forum::threadsData($page->getCollection()),'current_page'=>$page->currentPage(),'last_page'=>$page->lastPage(),'total'=>$page->total()]);
+        $topics = Forum::threadsData($page->getCollection());
+        if ($term !== '' && $topics->isNotEmpty()) $topics = $this->withMatchingPosts($topics, $term, $user);
+
+        return response()->json(['data'=>$topics,'current_page'=>$page->currentPage(),'last_page'=>$page->lastPage(),'total'=>$page->total()]);
+    }
+
+    private function withMatchingPosts(Collection $topics, string $term, ?User $user): Collection
+    {
+        $firstMatch = DB::table('posts')->select('posts.id')->whereColumn('posts.thread_id', 't.id')
+            ->orderBy('posts.id')->limit(1);
+        ThreadSearchQuery::applyPostBody($firstMatch, $term);
+        // Fetch context for the current result page in one query and recheck category visibility.
+        $visibleMatches = Forum::visibleThreads($user)->whereIn('t.id', $topics->pluck('id'))
+            ->selectSub($firstMatch, 'matching_post_id');
+        $matches = DB::table('posts')->whereIn('posts.id', $visibleMatches)->get(['id', 'thread_id', 'body'])->keyBy('thread_id');
+
+        return $topics->map(function (array $topic) use ($matches, $term): array {
+            if ($post = $matches->get($topic['id'])) {
+                $topic['matching_post'] = ['id' => (int) $post->id, 'excerpt' => $this->postSearchExcerpt($post->body, $term)];
+            }
+            return $topic;
+        });
     }
 
     public function quickSearch(Request $request)
