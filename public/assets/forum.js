@@ -258,7 +258,8 @@ async function navigate() {
         : null;
     const topicSortFocused = focused?.closest('.wx-topic-sort');
     const mailboxNav = route.name === 'messages' ? focused?.closest('.wx-mailbox-nav, .private-message-pager') : null;
-    const mailboxSearchFocused = route.name === 'messages' && focused?.id === 'mailbox-query';
+    const mailboxSearchFocused = route.name === 'messages' && ['mailbox-query', 'mailbox-partner'].includes(focused?.id)
+        ? focused.id : null;
     if (route.name !== 'messages' || mailboxSearch?.account !== state.user?.id) mailboxSearch = null;
     state.route = route;
     state.thread = null;
@@ -315,7 +316,7 @@ async function navigate() {
             if (followingFocus) $(followingFocus, view)?.focus({preventScroll: true});
             if (feedFilterFocus) ($(feedFilterFocus, view) || $(`#${route.name}-query`, view))?.focus({preventScroll: true});
             if (topicSortFocused) $('.wx-topic-sort [aria-pressed="true"]', view)?.focus({preventScroll: true});
-            if (mailboxSearchFocused) $('#mailbox-query', view)?.focus({preventScroll: true});
+            if (mailboxSearchFocused) $(`#${mailboxSearchFocused}`, view)?.focus({preventScroll: true});
             if (mailboxNav) {
                 const activeFolder = $('.wx-mailbox-nav [aria-current="page"]', view);
                 if (mailboxNav.classList.contains('wx-mailbox-nav')) activeFolder?.focus();
@@ -1193,9 +1194,10 @@ function mailboxUrl(folder, page = 1) {
     return '#/messages' + (params.size ? '?' + params : '');
 }
 
-function updateMailboxSearch(term) {
-    mailboxSearch = term ? {account: state.user?.id, term} : null;
-    $('#mailbox-query')?.focus({preventScroll: true});
+function updateMailboxSearch(term, partner = '') {
+    mailboxSearch = term || partner ? {account: state.user?.id, term, partner} : null;
+    const field = document.activeElement?.id === 'mailbox-partner' ? '#mailbox-partner' : '#mailbox-query';
+    $(field)?.focus({preventScroll: true});
     if (routeInfo().query.has('page')) {
         updateRouteQuery({page: null});
         return;
@@ -1203,15 +1205,19 @@ function updateMailboxSearch(term) {
     return navigate();
 }
 
-function mailboxSearchForm(term) {
-    return `<form class="wx-feed-filters" data-form="mailbox-search" role="search" aria-label="${tx('ui.messages.search_label')}">
+function mailboxSearchForm(term, partner) {
+    return `<form class="wx-feed-filters" data-form="mailbox-search" role="search" aria-label="${tx('ui.messages.search_title')}">
         <label class="field" for="mailbox-query">
             <span>${tx('ui.messages.search_label')}</span>
             <input id="mailbox-query" name="q" type="search" value="${e(term)}" maxlength="150" autocomplete="off">
         </label>
+        <label class="field" for="mailbox-partner">
+            <span>${tx('ui.messages.search_partner')}</span>
+            <input id="mailbox-partner" name="partner" type="search" value="${e(partner)}" maxlength="50" autocomplete="off">
+        </label>
         <div class="wx-feed-filter-actions">
             <button type="submit" class="button button-secondary">${icon('search')}${tx('ui.messages.search_submit')}</button>
-            ${term ? `<button type="button" class="button button-ghost" data-action="clear-mailbox-search">${tx('ui.messages.search_clear')}</button>` : ''}
+            ${term || partner ? `<button type="button" class="button button-ghost" data-action="clear-mailbox-search">${tx('ui.messages.search_clear')}</button>` : ''}
         </div>
     </form>`;
 }
@@ -1236,9 +1242,11 @@ async function renderPrivateMessages(route, token) {
     ];
     const folder = folders.find(([value]) => value === route.query.get('folder'))?.[0] || 'all';
     const term = mailboxSearch?.term || '';
+    const partnerFilter = mailboxSearch?.partner || '';
+    const searching = Boolean(term || partnerFilter);
     const page = Number.isSafeInteger(state.page) && state.page > 0 ? Math.min(state.page, 100000) : 1;
-    const inbox = term
-        ? request('/api/messages/search', {method: 'POST', body: {folder, page, q: term}})
+    const inbox = searching
+        ? request('/api/messages/search', {method: 'POST', body: {folder, page, q: term || null, partner: partnerFilter || null}})
         : request('/api/messages?' + new URLSearchParams({folder, page: String(state.page)}));
     const [result, blockResponse]=await Promise.all([
         inbox,
@@ -1256,7 +1264,7 @@ async function renderPrivateMessages(route, token) {
         const incoming=!m.outgoing;
         const canContact = partner && !blockedIds.has(Number(partner.id));
         return `<article class="private-message-row ${incoming&&!m.read_at?'unread':''}">
-            <div class="private-message-heading">${avatar(partner,'small')}<div><strong>${e(partner?.name||tr('ui.user.fallback'))}</strong><small>${incoming?tx('ui.messages.received'):tx('ui.messages.sent_to')} · ${e(relative(m.created_at))}</small></div></div>
+            <div class="private-message-heading">${avatar(partner,'small')}<div><strong>${highlightSearchText(partner?.name || tr('ui.user.fallback'), partnerFilter)}</strong><small>${incoming?tx('ui.messages.received'):tx('ui.messages.sent_to')} · ${e(relative(m.created_at))}</small></div></div>
             <p class="private-message-body">${highlightSearchText(m.body, term)}</p>
             <div class="wx-message-actions">
                 ${canContact ? `<button type="button" class="button button-small button-secondary" data-action="message-reply" data-id="${Number(m.id)}" data-recipient="${Number(partner.id)}" data-name="${e(partner.name)}" data-outgoing="${m.outgoing}">${icon('message')}${incoming ? tx('ui.messages.reply') : tx('ui.messages.write_again')}</button>` : ''}
@@ -1292,8 +1300,8 @@ async function renderPrivateMessages(route, token) {
         sent: tr('ui.messages.sent_empty'),
     };
     const throughId = Number(result.unread_through_id);
-    const markAll = !term && (folder === 'all' || folder === 'unread') && Number.isSafeInteger(throughId) && throughId > 0;
-    const noMessages = term
+    const markAll = !searching && (folder === 'all' || folder === 'unread') && Number.isSafeInteger(throughId) && throughId > 0;
+    const noMessages = searching
         ? empty(tr('ui.messages.search_empty'), tr('ui.messages.search_empty_help'), 'search')
         : folder === 'all' ? empty(tr('ui.messages.empty'), tr('ui.messages.empty_help')) : empty(folderEmpty[folder], '');
     $('[data-mailbox-content]', view).innerHTML = `
@@ -1305,7 +1313,7 @@ async function renderPrivateMessages(route, token) {
             <nav class="wx-mailbox-nav topic-tabs" aria-label="${tx('ui.messages.folders')}">
                 ${folders.map(([value, symbol, label]) => `<a class="topic-tab${value === folder ? ' active' : ''}" href="${mailboxUrl(value)}"${value === folder ? ' aria-current="page"' : ''}>${icon(symbol)}${label}</a>`).join('')}
             </nav>
-            ${mailboxSearchForm(term)}
+            ${mailboxSearchForm(term, partnerFilter)}
             ${entries || noMessages}${pager}</section>
         <section class="panel private-message-inbox"><div class="discussion-toolbar"><h2>${tx('ui.messages.blocks_title')}</h2></div>
             <p class="form-note">${tx('ui.messages.blocks_help')}</p>
@@ -3409,7 +3417,7 @@ case 'thread-post-search': {
     break;
 }
 case 'mailbox-search':
-    await updateMailboxSearch(values.q.trim());
+    await updateMailboxSearch(values.q.trim(), values.partner.trim());
     break;
 case 'following-filters':
 case 'saved-filters':
