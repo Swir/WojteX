@@ -2225,16 +2225,22 @@ async function openThreadAttachments() {
                     <option value="other">${tx('ui.attachment.thread_other_files')}</option>
                 </select>
             </label>
+            <label class="field"><span>${tx('ui.attachment.thread_sort')}</span>
+                <select name="sort">
+                    <option value="recent">${tx('ui.attachment.thread_sort_recent')}</option>
+                    <option value="largest">${tx('ui.attachment.thread_sort_largest')}</option>
+                </select>
+            </label>
             <button type="submit" class="button button-primary">${icon('search')}${tx('ui.thread_search.submit')}</button>
         </div>
         <p class="wx-search-status" data-thread-attachment-status role="status"></p>
         <ul class="wx-thread-attachments" data-thread-attachment-list></ul>
         <button type="button" class="button button-secondary wx-thread-search-more" data-action="thread-attachments-more" hidden>${tx('ui.thread_search.more')}</button>
     </form>`, true, 'paperclip');
-    await loadThreadAttachments($('[data-form="thread-attachments"]', dialog), {term: '', kind: ''});
+    await loadThreadAttachments($('[data-form="thread-attachments"]', dialog), {term: '', kind: '', sort: 'recent'});
 }
 
-async function loadThreadAttachments(form, {term, kind}, before = null) {
+async function loadThreadAttachments(form, {term, kind, sort}, cursor = null) {
     threadAttachmentRequest?.abort();
     const controller = new AbortController();
     threadAttachmentRequest = controller;
@@ -2242,9 +2248,10 @@ async function loadThreadAttachments(form, {term, kind}, before = null) {
     const list = $('[data-thread-attachment-list]', form);
     const status = $('[data-thread-attachment-status]', form);
     const more = $('[data-action="thread-attachments-more"]', form);
-    if (before === null) {
+    if (cursor === null) {
         form.dataset.query = term;
         form.dataset.kind = kind;
+        form.dataset.sort = sort;
         list.replaceChildren();
         more.hidden = true;
     }
@@ -2254,7 +2261,11 @@ async function loadThreadAttachments(form, {term, kind}, before = null) {
         const query = new URLSearchParams();
         if (term) query.set('q', term);
         if (kind) query.set('kind', kind);
-        if (before !== null) query.set('before', String(before));
+        if (sort === 'largest') query.set('sort', sort);
+        if (cursor !== null) {
+            query.set('before', String(cursor.id));
+            if (sort === 'largest') query.set('before_size', String(cursor.size));
+        }
         const result = await request(`/api/threads/${thread}/attachments?${query}`, {signal: controller.signal});
         if (!active()) return;
         const previous = list.children.length;
@@ -2278,7 +2289,8 @@ async function loadThreadAttachments(form, {term, kind}, before = null) {
             : tr(kind ? 'ui.attachment.thread_no_filter_match' : term ? 'ui.attachment.thread_no_match' : 'ui.attachment.thread_empty');
         more.hidden = !result.next_before;
         more.dataset.before = result.next_before || '';
-        if (before !== null) ($('a', list.children[previous] || list) || form.elements.q).focus();
+        more.dataset.beforeSize = result.next_before_size ?? '';
+        if (cursor !== null) ($('a', list.children[previous] || list) || form.elements.q).focus();
     } catch (err) {
         if (active()) status.textContent = err.message;
     } finally {
@@ -2905,9 +2917,12 @@ case 'thread-post-search-more': {
 }
 case 'thread-attachments':await openThreadAttachments();break;
 case 'copy-attachment':await copyAttachmentLink(button);break;
-case 'thread-attachments-more':
-    await loadThreadAttachments(button.form, {term: button.form.dataset.query, kind: button.form.dataset.kind}, Number(button.dataset.before));
+case 'thread-attachments-more': {
+    const form = button.form;
+    await loadThreadAttachments(form, {term: form.dataset.query, kind: form.dataset.kind, sort: form.dataset.sort},
+        {id: Number(button.dataset.before), size: Number(button.dataset.beforeSize)});
     break;
+}
 case 'thread-attachment-post':
 case 'thread-post-search-result': {
     if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) break;
@@ -3130,7 +3145,7 @@ case 'assistant-review':
     await reviewAssistantTopic(form, Number(values.topic));
     break;
 case 'thread-attachments':
-    await loadThreadAttachments(form, {term: values.q.trim(), kind: values.kind});
+    await loadThreadAttachments(form, {term: values.q.trim(), kind: values.kind, sort: values.sort});
     break;
 case 'page-jump': {
     const page = form.elements.page;
