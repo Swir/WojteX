@@ -745,6 +745,7 @@ async function renderThread(id,token){
         ${pagination(r.page||1,r.last_page||1,r.total_posts||r.posts?.length||0,'posts')}${replyForm(t)}`;
 
     const view = $('#view');
+    addPostContents(view);
     collapseLongQuotes(view);
     addCodeControls(view);
     const reply = $('#reply-panel form[data-form="reply"]');
@@ -756,15 +757,15 @@ async function renderThread(id,token){
             history.replaceState(history.state, '', `#/thread/${id}?post=${Number(r.target_post_id)}`);
             state.route = routeInfo();
         }
-        focusThreadPost(target);
+        focusThreadTarget(target);
     }
     trackThreadReads(r);
 }
 
-function focusThreadPost(post) {
-    post.tabIndex = -1;
-    post.focus({preventScroll: true});
-    post.scrollIntoView({block: 'start'});
+function focusThreadTarget(target) {
+    target.tabIndex = -1;
+    target.focus({preventScroll: true});
+    target.scrollIntoView({block: 'start'});
 }
 
 function focusReplyEditor(field) {
@@ -2248,6 +2249,26 @@ function collapseLongQuotes(root) {
     }
 }
 
+function addPostContents(root) {
+    for (const body of $$('.post-card > .post-body', root)) {
+        const headings = $$(':scope > :is(h1, h2, h3, h4, h5, h6)', body)
+            .filter(heading => heading.textContent.trim());
+        if (headings.length < 3) continue;
+
+        const contents = document.createElement('details');
+        contents.className = 'wx-post-contents';
+        contents.innerHTML = `<summary>${tx('ui.post.contents')}</summary><ul>${headings.map((heading, index) => {
+            heading.classList.add('wx-post-heading');
+            return `<li><button type="button" class="text-button" data-post-heading="${index}">${e(heading.textContent.trim())}</button></li>`;
+        }).join('')}</ul>`;
+        contents.addEventListener('click', event => {
+            const choice = event.target.closest('[data-post-heading]');
+            if (choice) focusThreadTarget(headings[Number(choice.dataset.postHeading)]);
+        });
+        body.before(contents);
+    }
+}
+
 let nextCodeBlockId = 0;
 function addCodeControls(root) {
     for (const pre of $$('.post-body pre', root)) {
@@ -2829,7 +2850,7 @@ case 'thread-post-search-result': {
     if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) break;
     closeDialog();
     const post = document.getElementById(`post-${id}`);
-    if (button.hash === location.hash && post) focusThreadPost(post);
+    if (button.hash === location.hash && post) focusThreadTarget(post);
     break;
 }
 case 'sort':updateRouteQuery({sort:button.dataset.sort,page:null});break;
