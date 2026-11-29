@@ -2092,9 +2092,9 @@ function stopQuickSearch() {
     quickSearchRequest = null;
 }
 
-function quickSearchLink(href, label, symbol, detail = '') {
+function quickSearchLink(href, label, symbol, detail = '', term = '') {
     return `<li><a class="wx-search-result" href="${e(href)}" data-quick-link>
-        ${icon(symbol)}<span><strong>${e(label)}</strong>${detail ? `<small>${e(detail)}</small>` : ''}</span>${icon('arrow-up-right')}
+        ${icon(symbol)}<span><strong>${highlightSearchText(label, term)}</strong>${detail ? `<small>${e(detail)}</small>` : ''}</span>${icon('arrow-up-right')}
     </a></li>`;
 }
 
@@ -2169,7 +2169,7 @@ function updateQuickSearch() {
     groups.categories.hidden = !matchingCategories.length;
     $('ul', groups.categories).innerHTML = matchingCategories.map(category => {
         const parent = categories.find(item => item.id === category.parent_id);
-        return quickSearchLink(`#/category/${Number(category.id)}`, category.name, category.is_private ? 'lock' : 'layers', parent?.name);
+        return quickSearchLink(`#/category/${Number(category.id)}`, category.name, category.is_private ? 'lock' : 'layers', parent?.name, term);
     }).join('');
     $('.wx-search-submit', quickSearchDialog).disabled = !term;
 
@@ -2189,7 +2189,7 @@ function updateQuickSearch() {
             if (controller.signal.aborted || !quickSearchDialog.open) return;
             resultList.innerHTML = results.data.map(topic => {
                 const category = categories.find(item => item.id === Number(topic.category_id));
-                return quickSearchLink(`#/thread/${Number(topic.id)}`, topic.title, 'message', category?.name);
+                return quickSearchLink(`#/thread/${Number(topic.id)}`, topic.title, 'message', category?.name, term);
             }).join('');
             status.textContent = results.data.length
                 ? counted(results.data.length, 'topics')
