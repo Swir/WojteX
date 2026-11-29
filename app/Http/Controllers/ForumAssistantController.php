@@ -6,6 +6,7 @@ use App\Services\AdminAccess;
 use App\Services\ForumAssistant;
 use App\Services\ForumService;
 use App\Services\ThreadSearchQuery;
+use Carbon\CarbonImmutable;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
@@ -174,22 +175,35 @@ final class ForumAssistantController extends Controller
     {
         $unanswered = $this->unansweredTopics($topics);
         $now = now()->toImmutable();
-        $recentStart = $now->subDays(7);
-        $activity = (clone $topics)->whereBetween('t.created_at', [$now->subDays(14), $now])
-            ->select([])
-            ->selectRaw('COUNT(*) AS total, COALESCE(SUM(CASE WHEN t.created_at >= ? THEN 1 ELSE 0 END), 0) AS recent', [$recentStart])
-            ->first();
-        $recent = (int) $activity->recent;
+        [$recentTopics, $previousTopics] = $this->activityCounts(clone $topics, 't.created_at', $now);
+        $replies = (clone $topics)->join('posts as reply', 'reply.thread_id', '=', 't.id')
+            ->whereExists(static fn (Builder $earlier) => $earlier->selectRaw('1')->from('posts as opening_post')
+                ->whereColumn('opening_post.thread_id', 'reply.thread_id')
+                ->whereColumn('opening_post.id', '<', 'reply.id'));
+        [$recentReplies, $previousReplies] = $this->activityCounts($replies, 'reply.created_at', $now);
 
         return [
             'metrics' => [
-                'new_topics_7d' => $recent,
-                'new_topics_previous_7d' => (int) $activity->total - $recent,
+                'new_topics_7d' => $recentTopics,
+                'new_topics_previous_7d' => $previousTopics,
+                'replies_7d' => $recentReplies,
+                'replies_previous_7d' => $previousReplies,
                 'open_unanswered' => $unanswered->count(),
             ],
             'unanswered' => $unanswered->orderBy('t.created_at')->orderBy('t.id')->limit(8)->get()
                 ->map($this->threadData(...))->all(),
         ];
+    }
+
+    private function activityCounts(Builder $query, string $timestamp, CarbonImmutable $now): array
+    {
+        $counts = $query->whereBetween($timestamp, [$now->subDays(14), $now])
+            ->select([])
+            ->selectRaw('COUNT(*) AS total')
+            ->selectRaw("COALESCE(SUM(CASE WHEN {$timestamp} >= ? THEN 1 ELSE 0 END), 0) AS recent", [$now->subDays(7)])
+            ->first();
+
+        return [(int) $counts->recent, (int) $counts->total - (int) $counts->recent];
     }
 
     private function unansweredTopics(Builder $topics): Builder

@@ -574,6 +574,8 @@
   "ui.assistant.briefing": "Przegląd publicznego forum",
   "ui.assistant.new_topics": "Nowe tematy w ostatnich 7 dniach",
   "ui.assistant.previous_topics": "Nowe tematy w poprzednich 7 dniach",
+  "ui.assistant.replies": "Odpowiedzi w ostatnich 7 dniach",
+  "ui.assistant.previous_replies": "Odpowiedzi w poprzednich 7 dniach",
   "ui.assistant.open_unanswered": "Otwarte tematy bez odpowiedzi",
   "ui.assistant.generate_briefing": "Przygotuj raport AI",
   "ui.assistant.generating_briefing": "Model przygotowuje raport…",
