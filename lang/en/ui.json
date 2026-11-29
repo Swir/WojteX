@@ -596,6 +596,8 @@
   "ui.assistant.recent": "Recently active discussions",
   "ui.assistant.empty": "No discussions to display.",
   "ui.assistant.sample": "Reviewed :sample of :total posts.",
+  "ui.assistant.sources": "Excerpts used in the review",
+  "ui.assistant.open_source": "Open source post",
   "ui.assistant.summary": "Summary",
   "ui.assistant.pin": "Pin topic",
   "ui.assistant.lock": "Lock topic",

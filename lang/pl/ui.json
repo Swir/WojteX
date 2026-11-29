@@ -596,6 +596,8 @@
   "ui.assistant.recent": "Ostatnio aktywne dyskusje",
   "ui.assistant.empty": "Brak dyskusji do wyświetlenia.",
   "ui.assistant.sample": "Przeanalizowano :sample z :total wpisów.",
+  "ui.assistant.sources": "Fragmenty użyte w analizie",
+  "ui.assistant.open_source": "Otwórz wpis źródłowy",
   "ui.assistant.summary": "Streszczenie",
   "ui.assistant.pin": "Przypnij temat",
   "ui.assistant.lock": "Zamknij temat",

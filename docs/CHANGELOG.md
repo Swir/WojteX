@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- See the excerpts used in an AI topic review and open each source post directly.
 - See a highlighted excerpt from a matching reply in forum search and jump directly to that post.
 - Sort a discussion's attachment list by file size while keeping the name and file type filters.
 - Highlight matching text in private message search results across mailbox folders and pages.

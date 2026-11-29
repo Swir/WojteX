@@ -18,6 +18,7 @@
   "server.assistant_busy": "Asystent przygotowuje już analizę. Spróbuj za chwilę.",
   "server.assistant_already_done": "Proponowane działanie zostało już wykonane.",
   "server.assistant_briefing_stale": "Lista tematów zmieniła się podczas analizy. Wygeneruj raport ponownie.",
+  "server.assistant_review_stale": "Wpisy źródłowe zmieniły się podczas analizy. Przeanalizuj temat ponownie.",
   "server.registration_closed": "Rejestracja jest obecnie zamknięta.",
   "server.invalid_credentials": "Nieprawidłowy e-mail lub hasło.",
   "server.bookmarks_login": "Zaloguj się, aby zobaczyć zapisane tematy.",

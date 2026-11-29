@@ -50,10 +50,15 @@ class ForumAssistantTest extends TestCase
     {
         $admin = User::factory()->create(['role' => 'admin']);
         $topic = $this->topic($admin, $this->category('Help'), 'Useful public guide');
-        for ($position = 2; $position <= 9; $position++) $this->postBody($admin, $topic, 'Reply '.$position);
+        for ($position = 2; $position <= 8; $position++) $this->postBody($admin, $topic, 'Reply '.$position);
+        $this->postBody($admin, $topic, 'Reply 9 '.str_repeat('ł', 800).' Beyond the excerpt.');
+        $excerpts = ['Original public post.', 'Reply 5', 'Reply 6', 'Reply 7', 'Reply 8', 'Reply 9 '.str_repeat('ł', 712)];
+        $postIds = DB::table('posts')->where('thread_id', $topic)->orderBy('id')->pluck('id')->all();
+        $sources = array_map(static fn ($id, $excerpt) => ['id' => $id, 'excerpt' => $excerpt],
+            [$postIds[0], ...array_slice($postIds, -5)], $excerpts);
         $sent = ['action' => 'pin', 'summary' => 'A concise overview.', 'reason' => 'A reusable guide.', 'draft' => 'Thanks for writing this guide.'];
         $transactionLevel = DB::transactionLevel();
-        Http::fake([self::MODEL_URL => function (ModelRequest $request) use ($sent, $transactionLevel) {
+        Http::fake([self::MODEL_URL => function (ModelRequest $request) use ($sent, $transactionLevel, $excerpts) {
             $this->assertSame($transactionLevel, DB::transactionLevel(), 'Inference must run outside the admin transaction.');
             $body = $request->data();
             $this->assertSame('review-test:local', $body['model']);
@@ -61,7 +66,7 @@ class ForumAssistantTest extends TestCase
             $this->assertArrayNotHasKey('tools', $body);
             $this->assertSame(['none', 'pin', 'lock'], $body['format']['properties']['action']['enum']);
             $context = json_decode($body['messages'][1]['content'], true, 512, JSON_THROW_ON_ERROR);
-            $this->assertSame(['Original public post.', 'Reply 5', 'Reply 6', 'Reply 7', 'Reply 8', 'Reply 9'], $context['sampled_posts']);
+            $this->assertSame($excerpts, $context['sampled_posts']);
             $this->assertSame(9, $context['total_posts']);
             $this->assertArrayNotHasKey('user_id', $context);
 
@@ -71,7 +76,8 @@ class ForumAssistantTest extends TestCase
         $this->actingAs($admin)->getJson(self::OVERVIEW.'?topic='.$topic)->assertOk()
             ->assertJsonPath('selected.id', $topic)->assertJsonCount(0, 'unanswered');
         $this->postJson($this->reviewUrl($topic))->assertOk()
-            ->assertJsonPath('review', $sent)->assertJsonPath('sampled_posts', 6)->assertJsonPath('total_posts', 9);
+            ->assertJsonPath('review', $sent)->assertJsonPath('sampled_posts', 6)->assertJsonPath('total_posts', 9)
+            ->assertJsonPath('sources', $sources)->assertDontSee('Beyond the excerpt.');
         Http::assertSentCount(1);
         $this->assertDatabaseHas('threads', ['id' => $topic, 'is_pinned' => false, 'is_locked' => false]);
         $this->assertDatabaseMissing('audit_logs', ['action' => 'thread.moderated']);
@@ -97,6 +103,31 @@ class ForumAssistantTest extends TestCase
         $this->assertDatabaseHas('threads', ['id' => $topic, 'is_locked' => false]);
 
         $this->postJson($this->reviewUrl($topic))->assertForbidden()->assertJsonMissingPath('review');
+        Http::assertSentCount(2);
+    }
+
+    public function test_review_withholds_results_if_a_sampled_post_changes_or_disappears(): void
+    {
+        $admin = User::factory()->create(['role' => 'admin']);
+        $topic = $this->topic($admin, $this->category('Main'), 'Discussion');
+        $this->postBody($admin, $topic, 'A recent reply.');
+        $source = DB::table('posts')->where('thread_id', $topic)->orderByDesc('id')->value('id');
+        Http::fake([self::MODEL_URL => function () use ($source) {
+            $post = DB::table('posts')->where('id', $source);
+            if ($post->value('body') === 'A recent reply.') {
+                $post->update(['body' => 'The source was edited.']);
+            } else {
+                $post->delete();
+            }
+            return Http::response(['done' => true, 'message' => [
+                'content' => json_encode(['action' => 'none', 'summary' => 'Previous source.', 'reason' => 'Read.', 'draft' => '']),
+            ]]);
+        }]);
+        $this->actingAs($admin);
+        for ($attempt = 0; $attempt < 2; $attempt++) {
+            $this->postJson($this->reviewUrl($topic))->assertConflict()
+                ->assertJsonMissingPath('review')->assertJsonMissingPath('sources');
+        }
         Http::assertSentCount(2);
     }
 

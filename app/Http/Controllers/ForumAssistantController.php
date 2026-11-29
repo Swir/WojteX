@@ -13,6 +13,8 @@ use Illuminate\Support\Facades\DB;
 
 final class ForumAssistantController extends Controller
 {
+    private const SAMPLE_CHARACTERS = 720;
+
     public function index(Request $request, ForumAssistant $assistant)
     {
         $data = $request->validate(['topic' => 'nullable|integer|min:1']);
@@ -82,16 +84,28 @@ final class ForumAssistantController extends Controller
             $first = (clone $posts)->orderBy('id')->first(['id', 'body']);
             abort_unless($first, 404, __('server.thread_unavailable'));
             $latest = $posts->where('id', '>', $first->id)->orderByDesc('id')->limit(5)->get(['id', 'body']);
-            $sample = $latest->reverse()->prepend($first)->map(static fn ($post) => mb_substr($post->body, 0, 720))->values();
+            $sample = $latest->reverse()->prepend($first)->map(static fn ($post) => [
+                'id' => (int) $post->id, 'excerpt' => mb_substr($post->body, 0, self::SAMPLE_CHARACTERS),
+            ])->values();
 
             return [$thread, $sample->all(), $total, $model];
         });
 
         $review = $this->runInference(
-            fn () => $assistant->review($model, $thread, $sample, $total, app()->getLocale())
+            fn () => $assistant->review($model, $thread, array_column($sample, 'excerpt'), $total, app()->getLocale())
         );
 
-        $current = AdminAccess::whileAuthorized($actor, fn () => $this->threadData($this->publicTopic($id)));
+        $current = AdminAccess::whileAuthorized($actor, function () use ($id, $sample) {
+            $thread = $this->threadData($this->publicTopic($id));
+            $bodies = DB::table('posts')->where('thread_id', $id)->whereIn('id', array_column($sample, 'id'))->pluck('body', 'id');
+            foreach ($sample as $source) {
+                $body = $bodies->get($source['id']);
+                if ($body === null || mb_substr($body, 0, self::SAMPLE_CHARACTERS) !== $source['excerpt']) {
+                    abort(response()->json(['message' => __('server.assistant_review_stale')], 409));
+                }
+            }
+            return $thread;
+        });
         if (($review['action'] === 'pin' && $current['is_pinned']) || ($review['action'] === 'lock' && $current['is_locked'])) {
             $review['action'] = 'none';
             $review['reason'] = __('server.assistant_already_done');
@@ -99,6 +113,7 @@ final class ForumAssistantController extends Controller
 
         return response()->json([
             'thread' => $current, 'review' => $review, 'sampled_posts' => count($sample), 'total_posts' => $total,
+            'sources' => $sample,
         ])->header('Cache-Control', 'private, no-store');
     }
 
