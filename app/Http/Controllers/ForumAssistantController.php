@@ -128,10 +128,18 @@ final class ForumAssistantController extends Controller
     private function snapshot(Builder $topics): array
     {
         $unanswered = $this->unansweredTopics($topics);
+        $now = now()->toImmutable();
+        $recentStart = $now->subDays(7);
+        $activity = (clone $topics)->whereBetween('t.created_at', [$now->subDays(14), $now])
+            ->select([])
+            ->selectRaw('COUNT(*) AS total, COALESCE(SUM(CASE WHEN t.created_at >= ? THEN 1 ELSE 0 END), 0) AS recent', [$recentStart])
+            ->first();
+        $recent = (int) $activity->recent;
 
         return [
             'metrics' => [
-                'new_topics_7d' => (clone $topics)->where('t.created_at', '>=', now()->subDays(7))->count(),
+                'new_topics_7d' => $recent,
+                'new_topics_previous_7d' => (int) $activity->total - $recent,
                 'open_unanswered' => $unanswered->count(),
             ],
             'unanswered' => $unanswered->orderBy('t.created_at')->orderBy('t.id')->limit(8)->get()

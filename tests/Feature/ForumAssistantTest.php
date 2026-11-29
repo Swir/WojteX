@@ -182,6 +182,7 @@ class ForumAssistantTest extends TestCase
 
     public function test_briefing_measures_public_activity_and_sends_only_a_bounded_public_queue(): void
     {
+        $this->freezeSecond();
         $admin = User::factory()->create(['role' => 'admin']);
         $moderator = User::factory()->create(['role' => 'moderator']);
         $public = $this->category('Public');
@@ -190,12 +191,22 @@ class ForumAssistantTest extends TestCase
         $old = $this->topic($admin, $public, 'Long wait');
         DB::table('threads')->where('id', $old)->update(['created_at' => now()->subDays(8)]);
         $locked = $this->topic($admin, $public, 'Closed already');
-        DB::table('threads')->where('id', $locked)->update(['is_locked' => true]);
+        DB::table('threads')->where('id', $locked)->update(['is_locked' => true, 'created_at' => now()->subDays(7)]);
+        foreach ([
+            'Exactly fourteen days old' => now()->subDays(14),
+            'Outside both periods' => now()->subDays(14)->subSecond(),
+            'Future timestamp' => now()->addSecond(),
+        ] as $title => $created) {
+            $closed = $this->topic($admin, $public, $title);
+            DB::table('threads')->where('id', $closed)->update(['is_locked' => true, 'created_at' => $created]);
+        }
+        $hidden = $this->topic($admin, $private, 'Last week in private');
+        DB::table('threads')->where('id', $hidden)->update(['created_at' => now()->subDays(8)]);
         $answered = $this->topic($admin, $public, 'Answered already');
         $this->postBody($admin, $answered, 'A reply.');
         for ($index = 1; $index <= 9; $index++) $this->topic($admin, $public, 'Public question '.$index);
 
-        $metrics = ['new_topics_7d' => 11, 'open_unanswered' => 10];
+        $metrics = ['new_topics_7d' => 11, 'new_topics_previous_7d' => 2, 'open_unanswered' => 10];
         $priority = ['topic_id' => $old, 'reason' => 'This topic has waited the longest.'];
         Http::fake([self::MODEL_URL => function (ModelRequest $request) use ($metrics, $priority, $old) {
             $body = $request->data();
@@ -265,7 +276,8 @@ class ForumAssistantTest extends TestCase
         Http::fake([self::MODEL_URL => $this->briefingResponse([])]);
 
         $this->actingAs($admin)->postJson(self::OVERVIEW.'/briefing')->assertOk()
-            ->assertJsonPath('metrics.new_topics_7d', 0)->assertJsonPath('metrics.open_unanswered', 0)
+            ->assertJsonPath('metrics.new_topics_7d', 0)->assertJsonPath('metrics.new_topics_previous_7d', 0)
+            ->assertJsonPath('metrics.open_unanswered', 0)
             ->assertJsonPath('briefing.priorities', []);
     }
 
