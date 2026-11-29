@@ -2358,7 +2358,10 @@ async function openThreadAttachments() {
                     <option value="largest">${tx('ui.attachment.thread_sort_largest')}</option>
                 </select>
             </label>
-            <button type="submit" class="button button-primary">${icon('search')}${tx('ui.thread_search.submit')}</button>
+            <div class="wx-feed-filter-actions">
+                <button type="submit" class="button button-primary">${icon('search')}${tx('ui.thread_search.submit')}</button>
+                <button type="button" class="button button-ghost" data-action="thread-attachments-clear" hidden>${tx('ui.attachment.thread_clear')}</button>
+            </div>
         </div>
         <p class="wx-search-status" data-thread-attachment-status role="status"></p>
         <ul class="wx-thread-attachments" data-thread-attachment-list></ul>
@@ -2379,6 +2382,7 @@ async function loadThreadAttachments(form, {term, kind, sort}, cursor = null) {
         form.dataset.query = term;
         form.dataset.kind = kind;
         form.dataset.sort = sort;
+        $('[data-action="thread-attachments-clear"]', form).hidden = !term && !kind;
         list.replaceChildren();
         more.hidden = true;
     }
@@ -3090,6 +3094,14 @@ case 'thread-post-search-more': {
 }
 case 'thread-attachments':await openThreadAttachments();break;
 case 'copy-attachment':await copyAttachmentLink(button);break;
+case 'thread-attachments-clear': {
+    const form = button.form;
+    form.elements.q.value = '';
+    form.elements.kind.value = '';
+    form.elements.q.focus({preventScroll: true});
+    await loadThreadAttachments(form, {term: '', kind: '', sort: form.elements.sort.value});
+    break;
+}
 case 'thread-attachments-more': {
     const form = button.form;
     await loadThreadAttachments(form, {term: form.dataset.query, kind: form.dataset.kind, sort: form.dataset.sort},
