@@ -494,6 +494,7 @@
   "ui.attachment.link_address": "Attachment URL",
   "ui.attachment.image_loading": "Loading image…",
   "ui.attachment.image_failed": "The image could not be displayed. You can still try downloading it.",
+  "ui.attachment.queued_image_failed": "The selected image could not be displayed.",
   "ui.attachment.download": "Download attachment",
   "ui.attachment.selection": ":name (:size)",
   "ui.attachment.clear_selection": "Remove selected file",
