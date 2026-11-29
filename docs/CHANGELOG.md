@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Copy a direct attachment link from a post or from the discussion's file list.
 - Insert a numbered list from selected lines in the Markdown editor.
 - Pause an attachment batch after the current file and resume the files still in the queue.
 - Show the newest or oldest matching posts first when searching within a discussion.
