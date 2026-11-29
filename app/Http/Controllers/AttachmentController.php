@@ -7,15 +7,23 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
+use Illuminate\Validation\Rule;
 
 class AttachmentController extends Controller
 {
     public function forThread(Request $request, int $id)
     {
+        $largest = $request->input('sort') === 'largest';
         $data = $request->validate([
             'q' => 'nullable|string|max:150',
             'kind' => 'nullable|string|in:images,other',
-            'before' => 'nullable|integer|min:1',
+            'sort' => 'nullable|string|in:recent,largest',
+            'before' => 'nullable|required_with:before_size|integer|min:1',
+            'before_size' => [
+                'nullable', 'integer', 'min:0',
+                Rule::requiredIf($largest && $request->filled('before')),
+                Rule::prohibitedIf(!$largest),
+            ],
         ]);
         $visible = Forum::visibleThreads($request->user())->where('t.id', $id);
         abort_unless($visible->exists(), 404, __('server.thread_unavailable'));
@@ -30,14 +38,25 @@ class AttachmentController extends Controller
             'other' => $query->whereNotIn('attachments.mime', Forum::PREVIEWABLE_ATTACHMENT_MIMES),
             default => null,
         };
-        if (isset($data['before'])) $query->where('attachments.id', '<', $data['before']);
+        if ($largest) {
+            $query->orderByDesc('attachments.size');
+            if (isset($data['before'])) {
+                $query->where(static fn ($after) => $after
+                    ->where('attachments.size', '<', $data['before_size'])
+                    ->orWhere(static fn ($sameSize) => $sameSize->where('attachments.size', $data['before_size'])
+                        ->where('attachments.id', '<', $data['before'])));
+            }
+        } elseif (isset($data['before'])) {
+            $query->where('attachments.id', '<', $data['before']);
+        }
 
         $pageSize = 12;
         $rows = $query->orderByDesc('attachments.id')->limit($pageSize + 1)
             ->get(['attachments.id', 'attachments.post_id', 'attachments.name', 'attachments.mime', 'attachments.size']);
         $page = $rows->take($pageSize);
+        $last = $rows->count() > $pageSize ? $page->last() : null;
 
-        return response()->json([
+        $result = [
             'data' => $page->map(static fn ($file) => [
                 'id' => (int) $file->id,
                 'post_id' => (int) $file->post_id,
@@ -45,8 +64,11 @@ class AttachmentController extends Controller
                 'size' => (int) $file->size,
                 'previewable' => Forum::canPreviewAttachment($file->mime),
             ])->values(),
-            'next_before' => $rows->count() > $pageSize ? (int) $page->last()->id : null,
-        ])->header('Cache-Control', 'private, no-store');
+            'next_before' => $last ? (int) $last->id : null,
+        ];
+        if ($largest) $result['next_before_size'] = $last ? (int) $last->size : null;
+
+        return response()->json($result)->header('Cache-Control', 'private, no-store');
     }
 
     public function upload(Request $request,int $id) {

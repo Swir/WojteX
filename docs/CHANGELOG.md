@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Sort a discussion's attachment list by file size while keeping the name and file type filters.
 - Highlight matching text in private message search results across mailbox folders and pages.
 - Filter administrator account searches by active or blocked status, including accounts outside the latest 100.
 - Open a table of contents and jump to a section in posts with at least three headings.

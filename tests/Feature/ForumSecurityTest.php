@@ -1327,6 +1327,43 @@ class ForumSecurityTest extends TestCase
         $this->actingAs($author)->getJson($url.'?q='.rawurlencode('%_'))->assertOk()->assertJsonCount(1, 'data');
     }
 
+    public function test_attachment_size_order_paginates_equal_sizes_without_missing_matches(): void
+    {
+        $author = $this->user();
+        [$thread, $first] = $this->thread($author, $this->category());
+        $posts = [$first];
+        for ($number = 2; $number <= 4; $number++) {
+            $posts[] = $this->makePost($author, $thread, 'Reply '.$number);
+        }
+        $attach = static fn (int $post, string $name, int $size, string $mime = 'text/plain') => DB::table('attachments')->insertGetId([
+            'post_id' => $post, 'user_id' => $author->id, 'name' => $name, 'path' => 'attachments/'.$name,
+            'mime' => $mime, 'size' => $size, 'created_at' => now(), 'updated_at' => now(),
+        ]);
+        $small = $attach($first, 'plan-small.txt', 32);
+        $large = $attach($first, 'plan-largest.txt', 8192);
+        $tied = [];
+        for ($index = 0; $index < 12; $index++) {
+            $tied[] = $attach($posts[$index % 4], 'plan-tie-'.$index.'.txt', 2048);
+        }
+        $empty = $attach($posts[1], 'plan-empty.txt', 0);
+        $attach($posts[2], 'plan-image.png', 16384, 'image/png');
+        $attach($posts[3], 'other-name.txt', 16384);
+        $url = '/api/threads/'.$thread.'/attachments?sort=largest&q=plan&kind=other';
+
+        $firstPage = $this->getJson($url)->assertOk()->assertJsonCount(12, 'data')
+            ->assertJsonPath('next_before', $tied[1])->assertJsonPath('next_before_size', 2048);
+        $this->assertSame([$large, ...array_reverse(array_slice($tied, 1))], array_column($firstPage->json('data'), 'id'));
+        DB::table('attachments')->where('id', $tied[1])->delete();
+        $attach($posts[1], 'plan-new-tie.txt', 2048);
+        $secondPage = $this->getJson($url.'&before='.$tied[1].'&before_size=2048')->assertOk()
+            ->assertJsonPath('next_before', null)->assertJsonPath('next_before_size', null);
+        $this->assertSame([$tied[0], $small, $empty], array_column($secondPage->json('data'), 'id'));
+
+        $this->getJson($url.'&before='.$large)->assertUnprocessable()->assertJsonValidationErrors('before_size');
+        $this->getJson($url.'&before_size=0')->assertUnprocessable()->assertJsonValidationErrors('before');
+        $this->getJson($url.'&before='.$empty.'&before_size=0')->assertOk()->assertJsonCount(0, 'data');
+    }
+
     public function test_private_attachment_download_requires_category_access(): void
     {
         Storage::fake('local');
