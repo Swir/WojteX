@@ -1292,15 +1292,55 @@ async function renderAdmin(token) {
     if (state.adminTab === 'message-reports') await refreshReports();
     if (token === state.viewToken) renderAdminView();
 }
-function adminTabButton(id,label,ico){return `<button class="admin-tab ${state.adminTab===id?'active':''}" data-action="admin-tab" data-tab="${id}" role="tab" aria-selected="${state.adminTab===id}">${icon(ico)}${e(label)}</button>`;}
+function adminTabButton(id, label, symbol) {
+    const active = state.adminTab === id;
+    return `<button type="button" id="admin-tab-${id}" class="admin-tab${active ? ' active' : ''}"
+        data-action="admin-tab" data-tab="${id}" role="tab" aria-controls="admin-tab-panel"
+        aria-selected="${active}" tabindex="${active ? 0 : -1}">${icon(symbol)}${e(label)}</button>`;
+}
+
+function focusAdminTab(tab) {
+    const bar = tab.closest('.admin-tabs');
+    const previous = $('[role="tab"][tabindex="0"]', bar);
+    if (previous) previous.tabIndex = -1;
+    tab.tabIndex = 0;
+    tab.focus();
+}
+
+function handleAdminTabKeys(event) {
+    if (event.ctrlKey || event.metaKey || event.altKey || event.shiftKey) return false;
+    const tab = event.target.closest('.admin-tabs [role="tab"]');
+    if (!tab) return false;
+    const tabs = $$('[role="tab"]', tab.closest('.admin-tabs'));
+    const current = tabs.indexOf(tab);
+    const next = {
+        ArrowLeft: (current + tabs.length - 1) % tabs.length,
+        ArrowRight: (current + 1) % tabs.length,
+        Home: 0,
+        End: tabs.length - 1,
+    };
+    if (!Object.hasOwn(next, event.key)) return false;
+    event.preventDefault();
+    focusAdminTab(tabs[next[event.key]]);
+    return true;
+}
+
 function renderAdminView() {
     if (!state.admin) return;
     const view = $('#view');
+    const focusedTab = document.activeElement?.closest('.admin-tabs [role="tab"]')?.id;
     const categories = state.admin.categories || state.bootstrap.categories || [];
     const categoryQuery = $('#admin-category-query', view)?.value || '';
     const categoryAccess = $('#admin-category-access', view)?.value || '';
     view.innerHTML = `<div class="admin-tabs" role="tablist" aria-label="${tx('ui.nav.admin')}">${adminTabButton('settings',tr('ui.admin.settings'),'settings')}${adminTabButton('assistant',tr('ui.assistant.tab'),'spark')}${adminTabButton('categories',tr('ui.admin.categories'),'layers')}${adminTabButton('plugins',tr('ui.admin.plugins'),'puzzle')}${adminTabButton('languages',tr('ui.languages.tab'),'globe')}${adminTabButton('users',tr('ui.admin.users'),'users')}${adminTabButton('groups',tr('ui.groups.tab'),'shield')}${adminTabButton('message-reports',tr('ui.reports.tab'),'alert')}${adminTabButton('import',tr('ui.admin.import'),'database')}</div>
-        <section class="panel admin-panel">${state.adminTab==='assistant'?adminAssistant():state.adminTab==='settings'?adminSettings():state.adminTab==='categories'?adminCategories(categories, categoryQuery, categoryAccess):state.adminTab==='plugins'?adminPlugins():state.adminTab==='users'?adminUsers():state.adminTab==='languages'?adminLanguages():state.adminTab==='groups'?adminGroups():state.adminTab==='message-reports'?adminReports():adminImport()}</section>`;
+        <section class="panel admin-panel" id="admin-tab-panel" role="tabpanel" aria-labelledby="admin-tab-${state.adminTab}" tabindex="0">${state.adminTab==='assistant'?adminAssistant():state.adminTab==='settings'?adminSettings():state.adminTab==='categories'?adminCategories(categories, categoryQuery, categoryAccess):state.adminTab==='plugins'?adminPlugins():state.adminTab==='users'?adminUsers():state.adminTab==='languages'?adminLanguages():state.adminTab==='groups'?adminGroups():state.adminTab==='message-reports'?adminReports():adminImport()}</section>`;
+    const tabs = $('.admin-tabs', view);
+    tabs.addEventListener('focusout', event => {
+        if (tabs.contains(event.relatedTarget) || event.target.getAttribute('aria-selected') !== 'false') return;
+        event.target.tabIndex = -1;
+        $('[aria-selected="true"]', tabs).tabIndex = 0;
+    });
+    if (focusedTab) focusAdminTab(document.getElementById(focusedTab));
     if (state.adminTab === 'assistant') void loadAdminAssistant($('[data-assistant-overview]', view));
     if (state.adminTab === 'categories') bindAdminCategoryFilters(view, categories);
     if (state.adminTab === 'import' && state.importReport) renderImportReport();
@@ -3151,8 +3191,9 @@ case 'assistant-copy': {
     }
     break;
 }
-case 'admin-tab':
-    state.adminTab = button.dataset.tab;
+case 'admin-tab': {
+    const tab = button.dataset.tab;
+    state.adminTab = tab;
     if (state.adminTab !== 'assistant' && state.route?.query.has('assistant_topic')) {
         state.route.query.delete('assistant_topic');
         history.replaceState(null, '', '#/admin' + (state.route.query.size ? '?' + state.route.query : ''));
@@ -3162,8 +3203,9 @@ case 'admin-tab':
     if (state.adminTab === 'languages') await refreshLanguages();
     if (state.adminTab === 'groups') await refreshGroups();
     if (state.adminTab === 'message-reports') await refreshReports();
-    if (state.route?.name === 'admin') renderAdminView();
+    if (state.route?.name === 'admin' && state.adminTab === tab) renderAdminView();
     break;
+}
 case 'toggle-plugin':await request(`/api/admin/plugins/${encodeURIComponent(button.dataset.id)}`,{method:'PATCH',body:{enabled:button.dataset.enabled!=='1'}});await loadBootstrap();await refreshAdmin();await Promise.allSettled([refreshShouts(true),refreshRankings()]);toast(tr('ui.admin.module_saved'));break;
 case 'ban-user':confirmAdminUserBan(button,id);break;
 case 'admin-users-reset':
@@ -3545,7 +3587,7 @@ document.addEventListener('paste', event => {
 dialog.addEventListener('click',event=>{if(event.target===dialog){const r=dialog.getBoundingClientRect();if(event.clientX<r.left||event.clientX>r.right||event.clientY<r.top||event.clientY>r.bottom)closeDialog();}});
 document.addEventListener('keydown', event => {
     if (event.defaultPrevented || event.isComposing) return;
-    if (handleSidebarKeys(event)) return;
+    if (handleSidebarKeys(event) || handleAdminTabKeys(event)) return;
     const key = event.key.toLowerCase();
     if (event.ctrlKey !== event.metaKey && !event.altKey && !event.shiftKey && event.target.matches('.editor textarea')) {
         if (key === 'enter') {
