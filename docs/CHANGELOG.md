@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Ask the built-in assistant about public forum activity and open the discussions cited in its answer.
+
 - Find sent and received private messages by the other participant's name, with an optional text search.
 - Return to the last available moderation page when reviewing the final report on a page.
 - Clear attachment name and type filters in one action while keeping the file sort order.

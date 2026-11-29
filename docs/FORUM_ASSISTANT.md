@@ -6,6 +6,8 @@ Wejdź w **Administracja → Asystent AI**. Zakładka pokazuje publiczne tematy 
 
 Przycisk **Kopiuj raport** kopiuje liczniki, podsumowanie i uzasadnienia wraz z bezpośrednimi linkami do dyskusji. Jeśli przeglądarka blokuje dostęp do schowka, WojteX zaznaczy tekst raportu do ręcznego skopiowania.
 
+W sekcji **Zapytaj o forum** możesz zapytać własnymi słowami, na przykład „Które tematy czekają najdłużej na odpowiedź?” albo „Jak zmieniła się liczba nowych tematów?”. Model otrzymuje pytanie, liczniki aktywności oraz identyfikatory, tytuły i daty maksymalnie ośmiu tematów z każdej kolejki. Pod odpowiedzią możesz otworzyć wskazaną dyskusję lub wybrać ją do szczegółowej analizy. Odpowiedź pozostaje w otwartej zakładce do czasu przejścia dalej lub odświeżenia strony.
+
 Po podłączeniu lokalnego modelu przycisk **Przeanalizuj** prosi o streszczenie, uzasadnienie i opcjonalny szkic odpowiedzi. Model otrzymuje pierwszy wpis i maksymalnie pięć ostatnich odpowiedzi, do 720 znaków z każdego wpisu. W sekcji **Fragmenty użyte w analizie** możesz zobaczyć przekazany tekst i otworzyć każdy wpis źródłowy. Przycisk **Użyj w odpowiedzi** dopisuje tekst do szkicu w tej przeglądarce i otwiera edytor. Tekst można też skopiować.
 
 Jeśli Asystent proponuje przypięcie lub zamknięcie wątku, administrator może obejrzeć źródłową dyskusję i zatwierdzić zmianę. WojteX wykonuje zatwierdzoną zmianę przez standardową moderację i zapisuje ją w historii działań.
@@ -24,4 +26,4 @@ WOJTEX_AI_TIMEOUT=25
 
 W zakładce Asystenta kliknij **Sprawdź połączenie z Ollamą**. Test odczytuje listę modeli, dzięki czemu odróżnia problem z połączeniem od braku wybranego modelu. [Lista modeli Ollamy](https://docs.ollama.com/api/tags)
 
-Zakładka, liczniki i kolejki działają przy pustym `WOJTEX_AI_MODEL`. Raport i analiza tematu wymagają działającej Ollamy i pobranego modelu. Przy wolniejszym sprzęcie dostosuj limit odpowiedzi do czasu, jaki serwer WWW może czekać na PHP. PHP łączy się z modelem przez adres pętli zwrotnej. Treść wpisów trafia do modelu podczas analizy wybranego publicznego tematu.
+Zakładka, liczniki i kolejki działają przy pustym `WOJTEX_AI_MODEL`. Pytania, raport i analiza tematu wymagają działającej Ollamy i pobranego modelu. Przy wolniejszym sprzęcie dostosuj limit odpowiedzi do czasu, jaki serwer WWW może czekać na PHP. PHP łączy się z modelem przez adres pętli zwrotnej. Treść wpisów trafia do modelu podczas analizy wybranego publicznego tematu.

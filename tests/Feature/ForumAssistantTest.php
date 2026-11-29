@@ -312,6 +312,91 @@ class ForumAssistantTest extends TestCase
             ->assertJsonPath('briefing.priorities', []);
     }
 
+    public function test_administrators_can_ask_about_public_activity_and_get_verified_topic_links(): void
+    {
+        $admin = User::factory()->create(['role' => 'admin']);
+        $moderator = User::factory()->create(['role' => 'moderator']);
+        $public = $this->category('Public');
+        $private = $this->category('Private', true);
+        $this->topic($admin, $this->category('Staff area', false, $private), 'Internal account review');
+        $old = $this->topic($admin, $public, 'Waiting for help');
+        DB::table('threads')->where('id', $old)->update(['created_at' => now()->subDays(20)]);
+        $active = $this->topic($admin, $public, 'Active discussion');
+        $this->postBody($admin, $active, 'Post contents are outside the question context.');
+        $question = 'Który temat czeka na odpowiedź?';
+        $answer = 'Temat „Waiting for help” wciąż czeka na pierwszą odpowiedź.';
+        $metrics = ['new_topics_7d' => 1, 'new_topics_previous_7d' => 0, 'open_unanswered' => 1];
+        Http::fake([self::MODEL_URL => function (ModelRequest $request) use ($old, $active, $question, $answer, $metrics) {
+            $this->assertArrayNotHasKey('tools', $request->data());
+            $context = $request->data()['messages'][1]['content'];
+            $this->assertStringNotContainsString('Internal account review', $context);
+            $this->assertStringNotContainsString('Post contents', $context);
+            $data = json_decode($context, true, 512, JSON_THROW_ON_ERROR);
+            $this->assertSame($question, $data['question']);
+            $this->assertSame($metrics, $data['metrics']);
+            $this->assertSame([$old], array_column($data['oldest_unanswered_topics'], 'id'));
+            $this->assertSame([$active, $old], array_column($data['recently_active_topics'], 'id'));
+            $this->assertSame(['id', 'title', 'created_at', 'updated_at'], array_keys($data['recently_active_topics'][0]));
+
+            return $this->answerResponse($answer, [$old]);
+        }]);
+
+        $url = self::OVERVIEW.'/ask';
+        $this->postJson($url, ['question' => $question])->assertUnauthorized();
+        $this->actingAs($moderator)->postJson($url, ['question' => $question])->assertForbidden();
+        $this->actingAs($admin)->postJson($url, ['question' => str_repeat('a', 501)])->assertUnprocessable();
+        $this->postJson($url, ['question' => '  '])->assertUnprocessable();
+        config(['forum_assistant.model' => '']);
+        $this->postJson($url, ['question' => $question])->assertServiceUnavailable();
+        Http::assertNothingSent();
+
+        config(['forum_assistant.model' => 'review-test:local']);
+        $this->postJson($url, ['question' => $question])->assertOk()
+            ->assertHeader('Cache-Control', 'no-store, private')
+            ->assertExactJson(['answer' => $answer, 'sources' => [['id' => $old, 'title' => 'Waiting for help']]]);
+        Http::assertSentCount(1);
+        $this->assertDatabaseMissing('audit_logs', ['action' => 'thread.moderated']);
+    }
+
+    public function test_answers_reject_invalid_sources_and_recheck_visibility_and_role(): void
+    {
+        $admin = User::factory()->create(['role' => 'admin']);
+        $public = $this->category('Public');
+        $topic = $this->topic($admin, $public, 'Public topic');
+        $reply = 'Here are the topics.';
+        $sequence = Http::sequence()
+            ->pushResponse($this->answerResponse($reply, [$topic + 1]))
+            ->pushResponse($this->answerResponse($reply, [$topic, $topic]))
+            ->pushResponse($this->answerResponse($reply, [(string) $topic]));
+        Http::fake([self::MODEL_URL => function (ModelRequest $request) use ($sequence, $admin, $public, $reply) {
+            if (!$sequence->isEmpty()) return $sequence($request);
+            if (DB::table('categories')->where('id', $public)->value('is_private')) {
+                DB::table('users')->where('id', $admin->id)->update(['role' => 'moderator']);
+            } else {
+                DB::table('categories')->where('id', $public)->update(['is_private' => true]);
+            }
+
+            return $this->answerResponse($reply, []);
+        }]);
+
+        $url = self::OVERVIEW.'/ask';
+        $data = ['question' => 'How many topics need help?'];
+        $this->actingAs($admin);
+        for ($attempt = 0; $attempt < 3; $attempt++) {
+            $this->postJson($url, $data)->assertStatus(502)->assertJsonMissingPath('answer');
+        }
+        $this->postJson($url, $data)->assertConflict()->assertJsonMissingPath('answer')->assertJsonMissingPath('sources');
+        $this->postJson($url, $data)->assertForbidden()->assertJsonMissingPath('answer');
+        Http::assertSentCount(5);
+    }
+
+    private function answerResponse(string $answer, array $ids): \GuzzleHttp\Promise\PromiseInterface
+    {
+        return Http::response(['done' => true, 'message' => ['content' => json_encode([
+            'answer' => $answer, 'topic_ids' => $ids,
+        ], JSON_THROW_ON_ERROR)]]);
+    }
+
     private function briefingResponse(array $priorities): \GuzzleHttp\Promise\PromiseInterface
     {
         return Http::response(['done' => true, 'message' => ['content' => json_encode([
