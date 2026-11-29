@@ -1203,7 +1203,7 @@ async function renderPrivateMessages(route, token) {
         const canContact = partner && !blockedIds.has(Number(partner.id));
         return `<article class="private-message-row ${incoming&&!m.read_at?'unread':''}">
             <div class="private-message-heading">${avatar(partner,'small')}<div><strong>${e(partner?.name||tr('ui.user.fallback'))}</strong><small>${incoming?tx('ui.messages.received'):tx('ui.messages.sent_to')} · ${e(relative(m.created_at))}</small></div></div>
-            <p class="private-message-body">${e(m.body)}</p>
+            <p class="private-message-body">${highlightSearchText(m.body, term)}</p>
             <div class="wx-message-actions">
                 ${canContact ? `<button type="button" class="button button-small button-secondary" data-action="message-reply" data-id="${Number(m.id)}" data-recipient="${Number(partner.id)}" data-name="${e(partner.name)}" data-outgoing="${m.outgoing}">${icon('message')}${incoming ? tx('ui.messages.reply') : tx('ui.messages.write_again')}</button>` : ''}
                 ${incoming&&!m.read_at?`<button type="button" class="button button-small button-secondary" data-action="message-read" data-id="${Number(m.id)}">${icon('check')}${tx('ui.messages.mark_read')}</button>`:''}
