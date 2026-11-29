@@ -156,7 +156,7 @@ class PrivateMessagesTest extends TestCase
     public function test_mailbox_search_matches_literal_text_in_visible_copies_only(): void
     {
         $reader = $this->account('Reader', 'reader-search@example.test');
-        $partner = $this->account('Partner', 'partner-mail-search@example.test');
+        $partner = $this->account('Partner_% One', 'partner-mail-search@example.test');
         $staff = $this->account('Staff', 'staff-search@example.test', 'admin');
         $now = now();
         $add = fn (User $sender, User $recipient, string $body, array $flags = []) => DB::table('private_messages')
@@ -183,7 +183,20 @@ class PrivateMessagesTest extends TestCase
         }
         $this->assertDatabaseHas('private_messages', ['id' => $unread, 'read_at' => null]);
         $this->postJson($url, ['q' => 'not present'])->assertOk()->assertJsonCount(0, 'data');
+        $similar = $this->account('PartnerXY One', 'similar-mail-search@example.test');
+        $add($similar, $reader, 'Received 100% today', ['read_at' => $now]);
+        $byName = $this->postJson($url, ['partner' => '  partner_%  '])->assertOk()
+            ->assertHeaderContains('Cache-Control', 'no-store')->assertJsonPath('unread', 2);
+        $this->assertSame([$newestUnread, $sent, $unread, $read], array_column($byName->json('data'), 'id'));
+        $this->postJson($url, ['partner' => 'Partner_%', 'folder' => 'sent'])->assertOk()
+            ->assertJsonCount(1, 'data')->assertJsonPath('data.0.id', $sent);
+        $this->postJson($url, ['partner' => 'Partner_%', 'folder' => 'unread', 'q' => '100%'])->assertOk()
+            ->assertJsonCount(1, 'data')->assertJsonPath('data.0.id', $unread);
+        $this->postJson($url, ['partner' => 'Reader'])->assertOk()->assertJsonCount(0, 'data');
+        $this->postJson($url.'?partner=Partner', [])->assertUnprocessable()->assertJsonValidationErrors('q');
         $this->actingAs($staff)->postJson($url, ['q' => '%'])->assertOk()
+            ->assertJsonCount(1, 'data')->assertJsonPath('data.0.id', $other);
+        $this->postJson($url, ['partner' => 'Partner_%'])->assertOk()
             ->assertJsonCount(1, 'data')->assertJsonPath('data.0.id', $other);
     }
 
