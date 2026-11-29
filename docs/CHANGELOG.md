@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Clear attachment name and type filters in one action while keeping the file sort order.
 - Highlight the matching text in quick-search topic and category suggestions.
 - Share a direct link to a heading from a post's table of contents.
 - Retry a failed post preview directly from the preview pane.
