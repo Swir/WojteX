@@ -344,6 +344,7 @@
   "ui.editor.code": "Insert code",
   "ui.editor.quote": "Quote",
   "ui.editor.list": "List",
+  "ui.editor.numbered_list": "Numbered list",
   "ui.editor.bold_text": "bold text",
   "ui.editor.text": "text",
   "ui.editor.link_text": "link text",

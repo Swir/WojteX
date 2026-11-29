@@ -940,6 +940,7 @@ function editor(name = 'body', value = '', placeholder = tr('ui.editor.placehold
             <button type="button" data-action="format" data-format="code" aria-label="${tx('ui.editor.code')}">${icon('code')}</button>
             <button type="button" data-action="format" data-format="quote" aria-label="${tx('ui.editor.quote')}">${icon('quote')}</button>
             <button type="button" data-action="format" data-format="list" aria-label="${tx('ui.editor.list')}">${icon('list')}</button>
+            ${format === 'markdown' ? `<button type="button" data-action="format" data-format="numbered-list" aria-label="${tx('ui.editor.numbered_list')}" title="${tx('ui.editor.numbered_list')}"><span aria-hidden="true">1.</span></button>` : ''}
             <small>${format.toUpperCase()}</small>
             <button type="button" class="wx-editor-preview-toggle" data-action="editor-preview" aria-controls="${previewId}" aria-expanded="false">
                 ${icon('eye')}<span>${tx('ui.editor.preview')}</span>
@@ -2710,6 +2711,7 @@ const editorFormats = {
     code: {markdown: ['\n```\n', '\n```\n'], bbcode: ['\n[code]\n', '\n[/code]\n'], placeholder: 'ui.editor.code_text'},
     quote: {markdown: ['\n> ', ''], bbcode: ['\n[quote]', '\n[/quote]\n'], placeholder: 'ui.editor.quote_text'},
     list: {markdown: ['\n- ', ''], bbcode: ['\n[list]\n[*]', '\n[/list]\n'], placeholder: 'ui.editor.list_text'},
+    'numbered-list': {markdown: ['\n1. ', ''], placeholder: 'ui.editor.list_text'},
 };
 
 function formatEditor(button) {
@@ -2720,13 +2722,20 @@ function formatEditor(button) {
     if (!area || !format) return;
 
     const {selectionStart: start, selectionEnd: end} = area;
-    const selected = area.value.slice(start, end);
+    const selection = area.value.slice(start, end);
+    const selected = action === 'numbered-list' ? selection.trim() : selection;
     const placeholder = selected ? '' : tr(format.placeholder);
     const bbcode = editor.dataset.syntax === 'bbcode';
-    const [prefix, suffix] = bbcode ? format.bbcode : format.markdown;
+    const markers = bbcode ? format.bbcode : format.markdown;
+    if (!markers) return;
+    const [prefix, suffix] = markers;
     let content = selected || placeholder;
     if (!bbcode && action === 'quote') content = content.replace(/\n(?=[\s\S])/g, '\n> ');
     if (!bbcode && action === 'list') content = content.replace(/\n(?=[^\S\n]*\S)/g, '\n- ');
+    if (action === 'numbered-list') {
+        let number = 1;
+        content = content.replace(/\n[^\S\n]*(?=\S)/gu, () => `\n${++number}. `);
+    }
     const replacement = prefix + content + suffix;
     if (area.value.length + replacement.length - (end - start) > area.maxLength) {
         toast(tr('ui.editor.format_too_long'), true);
