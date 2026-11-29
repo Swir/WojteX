@@ -194,9 +194,24 @@ class PrivateMessagesTest extends TestCase
             ->assertJsonCount(1, 'data')->assertJsonPath('data.0.id', $unread);
         $this->postJson($url, ['partner' => 'Reader'])->assertOk()->assertJsonCount(0, 'data');
         $this->postJson($url.'?partner=Partner', [])->assertUnprocessable()->assertJsonValidationErrors('q');
+        $duplicate = $this->account('Partner_% One', 'duplicate-mail-search@example.test');
+        $sameName = $add($duplicate, $reader, 'Received 100% today', ['read_at' => $now]);
+        $byName = $this->postJson($url, ['partner' => 'Partner_% One'])->assertOk();
+        $this->assertSame([$sameName, $newestUnread, $sent, $unread, $read], array_column($byName->json('data'), 'id'));
+        $exact = $this->postJson($url, ['participant_id' => $partner->id])->assertOk()
+            ->assertHeaderContains('Cache-Control', 'no-store');
+        $this->assertSame([$newestUnread, $sent, $unread, $read], array_column($exact->json('data'), 'id'));
+        $this->postJson($url, ['participant_id' => $duplicate->id])->assertOk()
+            ->assertJsonCount(1, 'data')->assertJsonPath('data.0.id', $sameName);
+        $this->postJson($url, ['participant_id' => $partner->id, 'folder' => 'received', 'q' => '100% today'])
+            ->assertOk()->assertJsonCount(1, 'data')->assertJsonPath('data.0.id', $unread);
+        $this->postJson($url, ['participant_id' => 0])->assertUnprocessable()->assertJsonValidationErrors('participant_id');
+        $this->postJson($url.'?participant_id='.$partner->id, [])->assertUnprocessable()->assertJsonValidationErrors('q');
         $this->actingAs($staff)->postJson($url, ['q' => '%'])->assertOk()
             ->assertJsonCount(1, 'data')->assertJsonPath('data.0.id', $other);
         $this->postJson($url, ['partner' => 'Partner_%'])->assertOk()
+            ->assertJsonCount(1, 'data')->assertJsonPath('data.0.id', $other);
+        $this->postJson($url, ['participant_id' => $partner->id])->assertOk()
             ->assertJsonCount(1, 'data')->assertJsonPath('data.0.id', $other);
     }
 
