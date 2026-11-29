@@ -44,16 +44,22 @@ class PrivateMessageController extends Controller
     {
         $id = $this->allowAccount($request);
         $data = validator($request->post(), [
-            'q' => 'required_without:partner|nullable|string|max:150',
+            'q' => 'required_without_all:partner,participant_id|nullable|string|max:150',
             'partner' => 'nullable|string|max:50',
+            'participant_id' => 'nullable|integer|min:1',
             'folder' => 'nullable|string|in:all,unread,received,sent',
             'page' => 'nullable|integer|min:1|max:100000',
         ])->validate();
 
-        return $this->mailbox($id, $data['folder'] ?? 'all', $data['q'] ?? null, (int) ($data['page'] ?? 1), $data['partner'] ?? null);
+        return $this->mailbox(
+            $id, $data['folder'] ?? 'all', $data['q'] ?? null, (int) ($data['page'] ?? 1),
+            $data['partner'] ?? null, isset($data['participant_id']) ? (int) $data['participant_id'] : null,
+        );
     }
 
-    private function mailbox(int $id, string $folder, ?string $term = null, ?int $page = null, ?string $partner = null): JsonResponse
+    private function mailbox(
+        int $id, string $folder, ?string $term = null, ?int $page = null, ?string $partner = null, ?int $participantId = null,
+    ): JsonResponse
     {
         // Sender and recipient independently control visibility of their copy.
         // The other participant's copy remains available when one hides theirs.
@@ -70,9 +76,13 @@ class PrivateMessageController extends Controller
         if ($term !== null) {
             $query->whereRaw("body LIKE ? ESCAPE '!'", [PrivateMessageRecipientSearch::likePattern($term)]);
         }
+        $correspondent = 'CASE WHEN private_messages.sender_id = ? THEN private_messages.recipient_id ELSE private_messages.sender_id END';
+        if ($participantId !== null) {
+            $query->whereRaw($correspondent.' = ?', [$id, $participantId]);
+        }
         if ($partner !== null) {
             $query->whereExists(static fn ($account) => $account->selectRaw('1')->from('users as correspondent')
-                ->whereRaw('correspondent.id = CASE WHEN private_messages.sender_id = ? THEN private_messages.recipient_id ELSE private_messages.sender_id END', [$id])
+                ->whereRaw('correspondent.id = '.$correspondent, [$id])
                 ->whereRaw("correspondent.name LIKE ? ESCAPE '!'", [PrivateMessageRecipientSearch::likePattern($partner)]));
         }
         $messages = $query->orderByDesc('id')->paginate(30, ['*'], 'page', $page);
