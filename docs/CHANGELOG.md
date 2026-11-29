@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Highlight the matching text in quick-search topic and category suggestions.
 - Share a direct link to a heading from a post's table of contents.
 - Retry a failed post preview directly from the preview pane.
 - Use any post number as a direct link and focus the post without reloading the current discussion page.
