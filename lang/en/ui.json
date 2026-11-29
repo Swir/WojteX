@@ -361,7 +361,7 @@
   "ui.editor.preview_loading": "Loading preview…",
   "ui.editor.preview_empty": "Write something to see a preview.",
   "ui.editor.preview_ready": "Preview is ready.",
-  "ui.editor.preview_failed": "The preview couldn’t be loaded. Go back to editing and try again.",
+  "ui.editor.preview_failed": "The preview couldn’t be loaded.",
   "ui.profile.title": "Your place in the community.",
   "ui.profile.subtitle": "Introduce yourself your way.",
   "ui.profile.eyebrow": "PROFILE",
