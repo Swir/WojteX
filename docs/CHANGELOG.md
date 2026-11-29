@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Preview a queued image locally before uploading it as an attachment.
 - Jump to the first unread post directly from the header of a followed discussion.
 - See the excerpts used in an AI topic review and open each source post directly.
 - See a highlighted excerpt from a matching reply in forum search and jump directly to that post.

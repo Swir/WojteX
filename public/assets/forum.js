@@ -2484,10 +2484,17 @@ function renderPostAttachmentQueue(picker, statusMessage = '') {
     const input = $('[data-post-attachment]', picker);
     const slots = Number(picker.dataset.slots);
     list.hidden = !queue.length;
-    list.innerHTML = queue.map(({file, key, invalid, error}) => `<li>
+    list.innerHTML = queue.map(({file, key, invalid, error, imageMime}) => `<li>
         <div><span>${e(attachmentSelectionLabel(file))}</span>
         ${invalid || error ? `<small class="wx-attachment-file-error">${e(invalid || error)}</small>` : ''}</div>
         <button type="button" class="button button-small button-ghost" data-action="remove-post-attachment" data-key="${key}" aria-label="${tx('ui.attachment.remove_file', {name: file.name})}" ${uploading ? 'disabled' : ''}>${tx('ui.common.delete')}</button>
+        ${!uploading && !invalid && imageMime ? `<details class="wx-queued-image" data-queued-image="${key}">
+            <summary aria-label="${tx('ui.attachment.preview_label', {name: file.name})}">${tx('ui.attachment.preview')}</summary>
+            <div class="wx-attachment-preview">
+                <p data-image-status role="status"></p>
+                <img alt="${e(file.name)}" hidden>
+            </div>
+        </details>` : ''}
     </li>`).join('');
     input.disabled = uploading || slots === 0;
     if (queue.some(item => item.invalid)) input.setAttribute('aria-invalid', 'true');
@@ -2513,11 +2520,38 @@ function addPostAttachments(input, files) {
         if (!postAttachmentExtensions.includes(extension)) invalid = tr('ui.attachment.invalid_type');
         else if (file.size > maxPostAttachmentSize) invalid = tr('ui.attachment.invalid_size');
         else if (!file.size) invalid = tr('ui.attachment.invalid_empty');
+        const mime = extension === '.jpg' ? 'image/jpeg' : `image/${extension?.slice(1) ?? ''}`;
         const key = Array.from(crypto.getRandomValues(new Uint8Array(16)), byte => byte.toString(16).padStart(2, '0')).join('');
-        queue.push({file, key, invalid, error: ''});
+        queue.push({file, key, invalid, error: '', imageMime: clipboardImageExtensions.has(mime) ? mime : null});
     }
     feedback.textContent = '';
     renderPostAttachmentQueue(picker);
+}
+
+async function loadQueuedImagePreview(details) {
+    const queue = postAttachmentQueue(details.closest('.wx-attachment-picker'));
+    const entry = queue.find(item => item.key === details.dataset.queuedImage);
+    if (!entry?.imageMime || details.dataset.loaded) return;
+    details.dataset.loaded = '1';
+    const status = $('[data-image-status]', details);
+    const image = $('img', details);
+    status.textContent = tr('ui.attachment.image_loading');
+    try {
+        const data = await new Promise((resolve, reject) => {
+            const reader = new FileReader();
+            reader.onload = () => resolve(reader.result);
+            reader.onerror = () => reject(reader.error);
+            reader.readAsDataURL(entry.file.slice(0, entry.file.size, entry.imageMime));
+        });
+        if (!details.isConnected) return;
+        image.src = data;
+        await image.decode();
+        image.hidden = false;
+        status.textContent = '';
+    } catch (_) {
+        image.removeAttribute('src');
+        status.textContent = tr('ui.attachment.queued_image_failed');
+    }
 }
 
 function clearPostAttachments(input) {
@@ -3419,10 +3453,13 @@ dialog.addEventListener('close', () => {
     threadAttachmentRequest?.abort();
     $('[data-form="change-password"]', dialog)?.reset();
 });
-dialog.addEventListener('toggle', event => {
+document.addEventListener('toggle', event => {
     const details = event.target;
-    if (details.open && details.matches('[data-thread-attachment-preview]')) {
+    if (!details.open) return;
+    if (details.matches('[data-thread-attachment-preview]')) {
         loadAttachmentPreview($('.wx-attachment-preview', details), Number(details.dataset.threadAttachmentPreview));
+    } else if (details.matches('[data-queued-image]')) {
+        void loadQueuedImagePreview(details);
     }
 }, true);
 document.addEventListener('invalid', event => {

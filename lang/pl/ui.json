@@ -494,6 +494,7 @@
   "ui.attachment.link_address": "Adres załącznika",
   "ui.attachment.image_loading": "Wczytywanie obrazu…",
   "ui.attachment.image_failed": "Nie udało się wyświetlić obrazu. Nadal możesz spróbować pobrać plik.",
+  "ui.attachment.queued_image_failed": "Nie udało się wyświetlić wybranego obrazu.",
   "ui.attachment.download": "Pobierz załącznik",
   "ui.attachment.selection": ":name (:size)",
   "ui.attachment.clear_selection": "Usuń wybrany plik",
