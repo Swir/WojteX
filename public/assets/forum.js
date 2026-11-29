@@ -692,7 +692,7 @@ function pagination(current, last, total, label = 'topics') {
 
 function goToPage(page) {
     const next = {page};
-    if (state.route?.name === 'thread') Object.assign(next, {post: null, number: null, unread: null, latest: null});
+    if (state.route?.name === 'thread') Object.assign(next, {post: null, section: null, number: null, unread: null, latest: null});
     $('#main-content').focus({preventScroll: true});
     updateRouteQuery(next);
     const behavior = window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth';
@@ -750,7 +750,7 @@ async function renderThread(id,token){
         ${pagination(r.page||1,r.last_page||1,r.total_posts||r.posts?.length||0,'posts')}${replyForm(t)}`;
 
     const view = $('#view');
-    addPostContents(view);
+    addPostContents(view, id);
     collapseLongQuotes(view);
     addCodeControls(view);
     const reply = $('#reply-panel form[data-form="reply"]');
@@ -762,7 +762,7 @@ async function renderThread(id,token){
             history.replaceState(history.state, '', `#/thread/${id}?post=${Number(r.target_post_id)}`);
             state.route = routeInfo();
         }
-        focusThreadTarget(target);
+        focusPostDestination(target);
     }
     trackThreadReads(r);
 }
@@ -771,6 +771,12 @@ function focusThreadTarget(target) {
     target.tabIndex = -1;
     target.focus({preventScroll: true});
     target.scrollIntoView({block: 'start'});
+}
+
+function focusPostDestination(post) {
+    const section = state.route.query.get('section');
+    const heading = section && $$('[data-post-section]', post).find(item => item.dataset.postSection === section);
+    focusThreadTarget(heading || post);
 }
 
 function focusReplyEditor(field) {
@@ -2445,22 +2451,28 @@ function collapseLongQuotes(root) {
     }
 }
 
-function addPostContents(root) {
+function addPostContents(root, threadId) {
     for (const body of $$('.post-card > .post-body', root)) {
         const headings = $$(':scope > :is(h1, h2, h3, h4, h5, h6)', body)
             .filter(heading => heading.textContent.trim());
+        const occurrences = new Map();
+        const post = body.closest('.post-card').id.slice(5);
+        const links = headings.map(heading => {
+            const title = heading.textContent.trim();
+            const normalized = title.normalize('NFKC').toLowerCase().replace(/[^\p{L}\p{N}\p{M}]+/gu, '-').replace(/^-|-$/g, '');
+            const slug = Array.from(normalized).slice(0, 80).join('') || 'section';
+            const occurrence = (occurrences.get(slug) || 0) + 1;
+            occurrences.set(slug, occurrence);
+            const section = occurrence === 1 ? slug : slug + '.' + occurrence;
+            heading.dataset.postSection = section;
+            const address = '#/thread/' + threadId + '?' + new URLSearchParams({post, section});
+            return `<li><a class="text-button" href="${e(address)}" data-action="post-permalink">${e(title)}</a></li>`;
+        });
         if (headings.length < 3) continue;
 
         const contents = document.createElement('details');
         contents.className = 'wx-post-contents';
-        contents.innerHTML = `<summary>${tx('ui.post.contents')}</summary><ul>${headings.map((heading, index) => {
-            heading.classList.add('wx-post-heading');
-            return `<li><button type="button" class="text-button" data-post-heading="${index}">${e(heading.textContent.trim())}</button></li>`;
-        }).join('')}</ul>`;
-        contents.addEventListener('click', event => {
-            const choice = event.target.closest('[data-post-heading]');
-            if (choice) focusThreadTarget(headings[Number(choice.dataset.postHeading)]);
-        });
+        contents.innerHTML = `<summary>${tx('ui.post.contents')}</summary><ul>${links.join('')}</ul>`;
         body.before(contents);
     }
 }
@@ -3206,7 +3218,7 @@ case 'post-permalink': {
         history.pushState(history.state, '', button.hash);
         state.route = routeInfo();
     }
-    focusThreadTarget(button.closest('.post-card'));
+    focusPostDestination(button.closest('.post-card'));
     break;
 }
 case 'copy-post':
@@ -3336,7 +3348,7 @@ case 'post-jump': {
     const field = form.elements.number;
     if (field.validity.valid) {
         closeDialog();
-        updateRouteQuery({number: field.valueAsNumber, page: null, post: null, unread: null, latest: null});
+        updateRouteQuery({number: field.valueAsNumber, page: null, post: null, section: null, unread: null, latest: null});
     }
     break;
 }
@@ -3439,7 +3451,7 @@ case 'reply': {
     } finally {
         const route = routeInfo();
         if (route.name === 'thread' && route.id === id) {
-            updateRouteQuery({page: result.page ?? state.threadPage, post: result.post.id, unread: null, latest: null});
+            updateRouteQuery({page: result.page ?? state.threadPage, post: result.post.id, section: null, unread: null, latest: null});
         }
     }
     await updateStats();
