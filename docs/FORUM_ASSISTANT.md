@@ -8,6 +8,8 @@ Przycisk **Kopiuj raport** kopiuje liczniki, podsumowanie i uzasadnienia wraz z 
 
 W sekcji **Zapytaj o forum** możesz zapytać własnymi słowami, na przykład „Które tematy czekają najdłużej na odpowiedź?” albo „Jak zmieniła się liczba nowych tematów?”. Model otrzymuje pytanie, liczniki aktywności oraz identyfikatory, tytuły i daty maksymalnie ośmiu tematów z każdej kolejki. Pod odpowiedzią możesz otworzyć wskazaną dyskusję lub wybrać ją do szczegółowej analizy. Odpowiedź pozostaje w otwartej zakładce do czasu przejścia dalej lub odświeżenia strony.
 
+Przycisk **Kopiuj odpowiedź** kopiuje pytanie, odpowiedź i bezpośrednie linki do przywołanych dyskusji. Przy zablokowanym schowku WojteX zaznaczy tekst do skopiowania ręcznie.
+
 Po podłączeniu lokalnego modelu przycisk **Przeanalizuj** prosi o streszczenie, uzasadnienie i opcjonalny szkic odpowiedzi. Model otrzymuje pierwszy wpis i maksymalnie pięć ostatnich odpowiedzi, do 720 znaków z każdego wpisu. W sekcji **Fragmenty użyte w analizie** możesz zobaczyć przekazany tekst i otworzyć każdy wpis źródłowy. Przycisk **Użyj w odpowiedzi** dopisuje tekst do szkicu w tej przeglądarce i otwiera edytor. Tekst można też skopiować.
 
 Jeśli Asystent proponuje przypięcie lub zamknięcie wątku, administrator może obejrzeć źródłową dyskusję i zatwierdzić zmianę. WojteX wykonuje zatwierdzoną zmianę przez standardową moderację i zapisuje ją w historii działań.

@@ -1411,6 +1411,7 @@ function renderAdminView() {
 
 const assistantReviews = new WeakMap();
 const assistantBriefings = new WeakMap();
+const assistantAnswers = new WeakMap();
 const assistantMetricLabels = {
     new_topics_7d: 'ui.assistant.new_topics',
     new_topics_previous_7d: 'ui.assistant.previous_topics',
@@ -1528,7 +1529,9 @@ async function askAssistant(form, question) {
                 <ul class="wx-assistant-priorities">${sources.map(topic => `<li>
                     <button type="button" class="button button-ghost" data-action="assistant-topic-select" data-id="${Number(topic.id)}"><strong>${e(topic.title)}</strong></button>
                     <a class="button button-ghost" href="#/thread/${Number(topic.id)}">${tx('ui.assistant.open_topic')}${icon('arrow-up-right')}</a>
-                </li>`).join('')}</ul>` : ''}`;
+                </li>`).join('')}</ul>` : ''}
+            <button type="button" class="button button-secondary" data-action="assistant-copy-answer">${tx('ui.assistant.copy_answer')}</button>`;
+        assistantAnswers.set(result, {question, answer, sources});
         result.hidden = false;
         $('h3', result).focus();
     } catch (error) {
@@ -1569,6 +1572,27 @@ async function generateAssistantBriefing(button) {
     }
 }
 
+async function copyAssistantAnswer(button) {
+    const result = button.closest('[data-assistant-answer]');
+    const data = assistantAnswers.get(result);
+    if (!data) return;
+    const {question, answer, sources} = data;
+    const sections = [question, answer];
+    if (sources.length) {
+        const topics = sources.map((topic, index) =>
+            `${count(index + 1)}. ${topic.title}\n${assistantTopicUrl(topic.id)}`
+        );
+        sections.push(tr('ui.assistant.answer_sources') + '\n\n' + topics.join('\n\n'));
+    }
+    await copyAssistantText(button, result, sections.join('\n\n'), {
+        title: 'ui.assistant.copy_answer', label: 'ui.assistant.answer', copied: 'ui.assistant.answer_copied',
+    });
+}
+
+function assistantTopicUrl(id) {
+    return location.origin + location.pathname + '#/thread/' + Number(id);
+}
+
 async function copyAssistantBriefing(button) {
     const result = button.closest('[data-assistant-briefing-result]');
     const data = assistantBriefings.get(result);
@@ -1580,21 +1604,25 @@ async function copyAssistantBriefing(button) {
         tr('ui.assistant.briefing_summary') + '\n' + briefing.summary,
     ];
     if (briefing.priorities.length) {
-        const priorities = briefing.priorities.map((priority, index) => {
-            const url = location.origin + location.pathname + '#/thread/' + Number(priority.topic_id);
-            return `${count(index + 1)}. ${priority.title}\n${priority.reason}\n${url}`;
-        });
+        const priorities = briefing.priorities.map((priority, index) =>
+            `${count(index + 1)}. ${priority.title}\n${priority.reason}\n${assistantTopicUrl(priority.topic_id)}`
+        );
         sections.push(tr('ui.assistant.briefing_priorities') + '\n\n' + priorities.join('\n\n'));
     }
-    const text = sections.join('\n\n');
-    const copied = await writeClipboardText(text);
+    await copyAssistantText(button, result, sections.join('\n\n'), {
+        title: 'ui.assistant.copy_briefing', label: 'ui.assistant.briefing', copied: 'ui.assistant.briefing_copied',
+    });
+}
+
+async function copyAssistantText(button, result, text, {title, label, copied}) {
+    const written = await writeClipboardText(text);
     if (!button.isConnected || result.hidden) return;
-    if (copied) {
-        toast(tr('ui.assistant.briefing_copied'));
+    if (written) {
+        toast(tr(copied));
         return;
     }
-    modal(tr('ui.assistant.copy_briefing'), tr('ui.assistant.copy_selected'),
-        `<label class="field"><span>${tx('ui.assistant.briefing')}</span><textarea rows="8" readonly>\n${e(text)}</textarea></label>`);
+    modal(tr(title), tr('ui.assistant.copy_selected'),
+        `<label class="field"><span>${tx(label)}</span><textarea rows="8" readonly>\n${e(text)}</textarea></label>`);
     const field = $('textarea', dialog);
     field.focus();
     field.select();
@@ -3384,6 +3412,7 @@ case 'reports-review': {
 case 'assistant-retry':await loadAdminAssistant(button.closest('[data-assistant-overview]'));break;
 case 'assistant-briefing':await generateAssistantBriefing(button);break;
 case 'assistant-copy-briefing':await copyAssistantBriefing(button);break;
+case 'assistant-copy-answer':await copyAssistantAnswer(button);break;
 case 'assistant-model-check':await checkAssistantModel(button);break;
 case 'assistant-topic-select':selectAssistantTopic(button);break;
 case 'assistant-apply':confirmAssistantReview(button);break;
