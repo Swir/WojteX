@@ -2982,11 +2982,27 @@ function adminReports(){
             ${r.status!=='open'?`<button class="button button-small button-secondary" type="button" data-action="reports-review" data-id="${Number(r.id)}" data-status="open">${tx('ui.reports.reopen')}</button>`:''}
         </div></article>`).join('');
     const pages=`<div class="form-footer"><button type="button" class="button button-small button-secondary" data-action="reports-page" data-page="${Math.max(1,page.current_page-1)}" ${page.current_page<=1?'disabled':''}>${tx('ui.reports.previous')}</button><small>${page.current_page} / ${page.last_page}</small><button type="button" class="button button-small button-secondary" data-action="reports-page" data-page="${page.current_page+1}" ${page.current_page>=page.last_page?'disabled':''}>${tx('ui.reports.next')}</button></div>`;
-    return `<div class="admin-intro"><h2>${tx('ui.reports.title')}</h2><p>${tx('ui.reports.scope')}</p></div>
+    return `<div class="admin-intro"><h2 tabindex="-1" data-report-heading>${tx('ui.reports.title')}</h2><p>${tx('ui.reports.scope')}</p></div>
         <div class="form-footer">${filters}</div>${rows||`<p class="form-note">${tx('ui.reports.empty')}</p>`}${pages}`;
 }
-async function refreshReports(){
-    state.reportData=await request('/api/admin/message-reports?status='+encodeURIComponent(state.reportStatus)+'&page='+encodeURIComponent(state.reportPage));
+let reportsRequestVersion = 0;
+
+async function refreshReports() {
+    const version = ++reportsRequestVersion;
+    const view = state.viewToken;
+    const status = state.reportStatus;
+    let page = state.reportPage;
+    while (true) {
+        const query = new URLSearchParams({status, page: String(page)});
+        const result = await request('/api/admin/message-reports?' + query);
+        if (version !== reportsRequestVersion || view !== state.viewToken || state.adminTab !== 'message-reports') return false;
+        if (result.current_page <= result.last_page) {
+            state.reportData = result;
+            state.reportPage = result.current_page;
+            return true;
+        }
+        page = result.last_page;
+    }
 }
 function reportMessageModal(id){
     modal(tr('ui.reports.report_title'),tr('ui.reports.consent'),`<form data-form="private-message-report" data-id="${id}"><div class="form-error" role="alert"></div>
@@ -3272,9 +3288,29 @@ case 'editor-preview-retry': {
     await loadEditorPreview(editor);
     break;
 }
-case 'reports-filter':state.reportStatus=button.dataset.status;state.reportPage=1;await refreshReports();renderAdminView();break;
-case 'reports-page':state.reportPage=Number(button.dataset.page);await refreshReports();renderAdminView();break;
-case 'reports-review':await request(`/api/admin/message-reports/${id}`,{method:'PATCH',body:{status:button.dataset.status}});await refreshReports();renderAdminView();toast(tr('ui.reports.review_saved'));break;
+case 'reports-filter':
+    state.reportStatus = button.dataset.status;
+    state.reportPage = 1;
+    if (await refreshReports()) renderAdminView();
+    break;
+case 'reports-page':
+    state.reportPage = Number(button.dataset.page);
+    if (await refreshReports()) renderAdminView();
+    break;
+case 'reports-review': {
+    const view = state.viewToken;
+    const source = state.reportData;
+    await request(`/api/admin/message-reports/${id}`, {method: 'PATCH', body: {status: button.dataset.status}});
+    if (view === state.viewToken && state.adminTab === 'message-reports') {
+        const restoreFocus = state.reportData === source;
+        if (await refreshReports()) {
+            renderAdminView();
+            if (restoreFocus) $('[data-report-heading]').focus();
+        }
+    }
+    toast(tr('ui.reports.review_saved'));
+    break;
+}
 case 'assistant-retry':await loadAdminAssistant(button.closest('[data-assistant-overview]'));break;
 case 'assistant-briefing':await generateAssistantBriefing(button);break;
 case 'assistant-copy-briefing':await copyAssistantBriefing(button);break;
