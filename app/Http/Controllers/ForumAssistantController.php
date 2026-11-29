@@ -20,14 +20,13 @@ final class ForumAssistantController extends Controller
         $data = $request->validate(['topic' => 'nullable|integer|min:1']);
         $topics = $this->publicTopics();
         $snapshot = $this->snapshot($topics);
-        $recent = (clone $topics)->orderByDesc('t.updated_at')->orderByDesc('t.id')->limit(8)->get();
-        $selected = isset($data['topic']) ? $topics->where('t.id', $data['topic'])->first() : null;
+        $selected = isset($data['topic']) ? (clone $topics)->where('t.id', $data['topic'])->first() : null;
 
         return response()->json([
             'model' => $assistant->model(),
             'metrics' => $snapshot['metrics'],
             'unanswered' => $snapshot['unanswered'],
-            'recent' => $recent->map($this->threadData(...)),
+            'recent' => $this->recentTopics($topics),
             'selected' => $selected ? $this->threadData($selected) : null,
         ])->header('Cache-Control', 'private, no-store');
     }
@@ -70,6 +69,37 @@ final class ForumAssistantController extends Controller
         return response()->json(['data' => $topics->map(static fn ($topic) => [
             'id' => (int) $topic->id, 'title' => $topic->title, 'category' => $topic->category,
         ])])->header('Cache-Control', 'private, no-store');
+    }
+
+    public function ask(Request $request, ForumAssistant $assistant)
+    {
+        $actor = (int) $request->user()->id;
+        [$model, $question, $snapshot, $recent] = AdminAccess::whileAuthorized($actor, function () use ($assistant, $request): array {
+            $question = $request->validate(['question' => 'required|string|max:500'])['question'];
+            $topics = $this->publicTopics();
+
+            return [$this->requiredModel($assistant), $question, $this->snapshot($topics), $this->recentTopics($topics)];
+        });
+        $topics = array_column([...$snapshot['unanswered'], ...$recent], null, 'id');
+        $answer = $this->runInference(fn () => $assistant->answer(
+            $model, $question, $snapshot['metrics'], $snapshot['unanswered'], $recent, app()->getLocale()
+        ));
+
+        return AdminAccess::whileAuthorized($actor, function () use ($topics, $answer) {
+            if ($topics) {
+                $current = $this->publicTopics()->whereIn('t.id', array_keys($topics))->get()->keyBy('id');
+                foreach ($topics as $id => $topic) {
+                    if (!$current->has($id) || $this->threadData($current->get($id)) !== $topic) {
+                        abort(response()->json(['message' => __('server.assistant_answer_stale')], 409));
+                    }
+                }
+            }
+
+            return response()->json([
+                'answer' => $answer['answer'],
+                'sources' => array_map(static fn (int $id) => ['id' => $id, 'title' => $topics[$id]['title']], $answer['topic_ids']),
+            ])->header('Cache-Control', 'private, no-store');
+        });
     }
 
     public function review(Request $request, ForumAssistant $assistant, int $id)
@@ -166,6 +196,12 @@ final class ForumAssistantController extends Controller
     {
         return (clone $topics)->where('t.is_locked', false)
             ->whereRaw('(SELECT COUNT(*) FROM posts WHERE posts.thread_id = t.id) = 1');
+    }
+
+    private function recentTopics(Builder $topics): array
+    {
+        return (clone $topics)->orderByDesc('t.updated_at')->orderByDesc('t.id')->limit(8)->get()
+            ->map($this->threadData(...))->all();
     }
 
     private function requiredModel(ForumAssistant $assistant): string

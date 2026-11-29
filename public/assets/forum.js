@@ -1435,6 +1435,7 @@ async function loadAdminAssistant(overview) {
                 <p class="wx-assistant-help" data-assistant-model-status role="status"></p>
             </div>` : ''}
             ${assistantBriefing(data.metrics, data.model)}
+            ${data.model ? assistantQuestions() : ''}
             ${topicId && !data.selected ? `<p class="wx-assistant-help" role="status">${tx('ui.assistant.public_only')}</p>` : ''}
             ${data.model && topics.size ? `<details class="wx-assistant-topic-search">
                 <summary>${tx('ui.assistant.search_topic')}</summary>
@@ -1479,6 +1480,49 @@ function assistantBriefing(metrics, model) {
         <p class="wx-assistant-help" data-assistant-briefing-status role="status"></p>
         <section class="wx-assistant-review" data-assistant-briefing-result hidden></section>` : ''}
     </section>`;
+}
+
+function assistantQuestions() {
+    return `<section class="wx-assistant-briefing" aria-labelledby="assistant-question-title">
+        <h3 id="assistant-question-title">${tx('ui.assistant.ask_title')}</h3>
+        <p class="wx-assistant-help" id="assistant-question-help">${tx('ui.assistant.ask_help')}</p>
+        <form data-form="assistant-question" class="wx-assistant-form">
+            <label class="field"><span>${tx('ui.assistant.question')}</span>
+                <textarea name="question" rows="2" maxlength="500" required aria-describedby="assistant-question-help"></textarea>
+            </label>
+            <button type="submit" class="button button-primary">${icon('spark')}${tx('ui.assistant.ask')}</button>
+            <div class="form-error" role="alert"></div>
+        </form>
+        <p class="wx-assistant-help" role="status" data-assistant-question-status></p>
+        <section class="wx-assistant-review" data-assistant-answer hidden></section>
+    </section>`;
+}
+
+async function askAssistant(form, question) {
+    const panel = form.closest('.wx-assistant-briefing');
+    const status = $('[data-assistant-question-status]', panel);
+    const result = $('[data-assistant-answer]', panel);
+    result.hidden = true;
+    form.elements.question.readOnly = true;
+    status.textContent = tr('ui.assistant.answering');
+    try {
+        const {answer, sources} = await request('/api/admin/assistant/ask', {method: 'POST', body: {question}});
+        if (!form.isConnected) return;
+        result.innerHTML = `<h3 tabindex="-1">${e(question)}</h3>
+            <p class="wx-assistant-text">${e(answer)}</p>
+            ${sources.length ? `<h4>${tx('ui.assistant.answer_sources')}</h4>
+                <ul class="wx-assistant-priorities">${sources.map(topic => `<li>
+                    <button type="button" class="button button-ghost" data-action="assistant-topic-select" data-id="${Number(topic.id)}"><strong>${e(topic.title)}</strong></button>
+                    <a class="button button-ghost" href="#/thread/${Number(topic.id)}">${tx('ui.assistant.open_topic')}${icon('arrow-up-right')}</a>
+                </li>`).join('')}</ul>` : ''}`;
+        result.hidden = false;
+        $('h3', result).focus();
+    } catch (error) {
+        if (form.isConnected) throw error;
+    } finally {
+        status.textContent = '';
+        form.elements.question.readOnly = false;
+    }
 }
 
 async function generateAssistantBriefing(button) {
@@ -3386,6 +3430,9 @@ case 'category-visibility': {
 document.addEventListener('click',async event=>{const button=event.target.closest('[data-action]');if(!button||button.disabled)return;if(button.tagName!=='A')event.preventDefault();if(button.dataset.busy==='1')return;const immediate=['toggle-menu','close-menu','appearance','reset-appearance','login','register','account','change-password','close-dialog','close-on-nav','new-topic','discard-draft','overwrite-draft','quick-search','thread-post-search','thread-post-search-result','thread-attachments','thread-attachment-post','sort','page','post-jump','quote','edit-post','attach-post','preview-attachment','remove-post-attachment','delete-post','delete-thread','delete-shout','format','editor-preview','copy-code','wrap-code','message-reply','admin-tab','ban-user','group-delete','new-category','edit-category','category-visibility'];const busy=!immediate.includes(button.dataset.action);try{if(busy){button.dataset.busy='1';button.setAttribute('aria-busy','true');button.disabled=true;}await handleAction(button,event);}catch(err){toast(err.message,true);if(err.status===401){state.user=null;setUnreadMessages(0,-Infinity);authModal('login');}}finally{if(busy){button.dataset.busy='0';button.removeAttribute('aria-busy');button.disabled=false;}}});
 
 async function submitForm(form){const type=form.dataset.form;const values=Object.fromEntries(new FormData(form).entries());switch(type){
+case 'assistant-question':
+    await askAssistant(form, values.question.trim());
+    break;
 case 'assistant-topic-search':
     await searchAssistantTopics(form, values.q.trim());
     break;
