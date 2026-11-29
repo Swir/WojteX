@@ -255,6 +255,7 @@
   "ui.feed.saved_login_help": "Sign in to save discussions and return to them on any device.",
   "ui.feed.private_notice": "This category is private. Only administrators and moderators have access.",
   "ui.feed.search_results": "Search results",
+  "ui.feed.matching_post": "Matching post",
   "ui.feed.saved_discussions": "Saved discussions",
   "ui.feed.recently_saved": "Recently saved",
   "ui.feed.saved_latest_activity": "Latest activity",

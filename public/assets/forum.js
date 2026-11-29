@@ -501,8 +501,10 @@ async function changeBookmark(button, id) {
     }
 }
 
-function topicRow(topic) {
+function topicRow(topic, term = '') {
     const url = `#/thread/${Number(topic.id)}`;
+    const match = topic.matching_post;
+    const excerpt = match?.excerpt ?? topic.excerpt;
     const timestamp = topic.updated_at || topic.created_at;
     const relativeActivity = relative(timestamp);
     const activity = `<time title="${e(dateTitle(timestamp))}">${e(relativeActivity)}</time>`;
@@ -516,11 +518,12 @@ function topicRow(topic) {
                 ${topic.first_unread_post_id ? `<a class="tag wx-unread-link" href="${url}?unread=1">${icon('spark')}${tx('ui.follow.new_replies')}</a>` : ''}
                 ${topic.category?.is_private ? `<span class="tag tag-private">${icon('lock')}${tx('ui.topic.private')}</span>` : ''}
             </div>
-            <a href="${url}" class="topic-title">${e(topic.title)}</a>
-            ${topic.excerpt ? `<p class="topic-excerpt">${e(topic.excerpt)}</p>` : ''}
+            <a href="${url}" class="topic-title">${highlightSearchText(topic.title, term)}</a>
+            ${excerpt ? `<p class="topic-excerpt">${highlightSearchText(excerpt, term.replace(/\s+/gu, ' '))}</p>` : ''}
             <div class="topic-meta">
                 <span class="author-name">${e(topic.author?.name || tr('ui.user.fallback'))}</span><span class="meta-dot">·</span>
                 ${topic.replies_count > 0 ? `<a class="wx-latest-activity" href="${url}?latest=1" aria-label="${tx('ui.topic.latest_activity', {title: topic.title, time: relativeActivity})}">${activity}${icon('arrow-up-right')}</a>` : activity}
+                ${match ? `<span class="meta-dot">·</span><a class="wx-thread-match" href="${url}?post=${Number(match.id)}">${tx('ui.feed.matching_post')}${icon('arrow-up-right')}</a>` : ''}
             </div>
             ${topic.first_unread_post_id ? `<button type="button" class="text-button wx-mark-thread-read" data-action="mark-thread-read" data-id="${Number(topic.id)}" aria-label="${tx('ui.follow.mark_read_label', {title: topic.title})}">${icon('check-circle')}${tx('ui.follow.mark_read')}</button>` : ''}
         </div>
@@ -667,7 +670,7 @@ async function renderFeed(route, token) {
             <div class="discussion-toolbar"><h2 id="discussion-heading">${e(headingsByFeed[route.name] || tr('ui.feed.discussions_title'))}</h2><small>${e(counted(results.total, 'topics'))}</small></div>
             ${saved || search ? feedFilters(route.name, categories, filterCategory, filterTerm) : ''}
             ${controls}
-            <div>${results.data?.length ? results.data.map(topicRow).join('') : empty(...(noResults[route.name] || firstTopic))}</div>
+            <div>${results.data?.length ? results.data.map(topic => topicRow(topic, filterTerm)).join('') : empty(...(noResults[route.name] || firstTopic))}</div>
             ${pagination(results.current_page || 1, results.last_page || 1, results.total || 0)}
         </section>`;
 }

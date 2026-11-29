@@ -440,7 +440,9 @@
 .wx-search-result:hover, .wx-search-result:focus-visible { background: var(--accent-soft); }
 .wx-search-result .icon, .wx-search-result small { color: var(--muted); }
 .wx-search-result strong, .wx-search-result small { display: block; overflow-wrap: anywhere; }
-:is(.wx-thread-search-results, .private-message-body) mark { color: var(--text); background: color-mix(in srgb, var(--accent) 28%, var(--input)); border-radius: 3px; }
+:is(.wx-thread-search-results, .private-message-body, .topic-title, .topic-excerpt) mark { color: var(--text); background: color-mix(in srgb, var(--accent) 28%, var(--input)); border-radius: 3px; }
+.wx-thread-match { display: inline-flex; align-items: center; gap: 4px; color: var(--accent); }
+.wx-thread-match:hover, .wx-thread-match:focus-visible { text-decoration: underline; }
 .wx-search-status { margin: 4px 0; color: var(--muted); }
 .wx-search-status:empty { display: none; }
 .wx-thread-search-controls { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 8px; }
