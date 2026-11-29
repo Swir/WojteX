@@ -102,7 +102,7 @@ function empty(title, description, iconName = 'message', action = '') { return `
 function loading() { return `<div class="panel loading-panel"><div class="skeleton skeleton-line"></div><div class="skeleton skeleton-line"></div><div class="skeleton skeleton-line"></div><span class="loading-label">${tx('ui.common.loading_content')}</span></div>`; }
 function toast(message, error = false) { const div = document.createElement('div');div.className='toast'+(error?' error':'');div.innerHTML=icon(error?'alert':'check-circle')+`<span>${e(message)}</span>`;$('#toast-region').append(div);setTimeout(()=>div.remove(),error?6500:4200); }
 
-const state = {bootstrap:null,user:null,csrf:$('meta[name="csrf-token"]')?.content||'',viewToken:0,thread:null,threadPage:1,route:null,sort:'latest',page:1,shouts:[],lastShoutId:0,shoutsInFlight:false,rankings:[],admin:null,adminTab:'settings',adminUserMatches:null,adminUserTerm:'',groupData:null,groupUserMatches:null,groupUserTerm:'',languageData:null,reportData:null,reportStatus:'open',reportPage:1,importFile:null,importReport:null,importPreviewOK:false};
+const state = {bootstrap:null,user:null,csrf:$('meta[name="csrf-token"]')?.content||'',viewToken:0,thread:null,threadPage:1,route:null,sort:'latest',page:1,shouts:[],lastShoutId:0,shoutsInFlight:false,rankings:[],admin:null,adminTab:'settings',adminUserSearch:null,groupData:null,groupUserMatches:null,groupUserTerm:'',languageData:null,reportData:null,reportStatus:'open',reportPage:1,importFile:null,importReport:null,importPreviewOK:false};
 
 
 let summaryRequest;
@@ -1662,9 +1662,72 @@ function focusAdminCategoryAction(action, id) {
     (control && !control.closest('[hidden]') ? control : $('#admin-category-query'))?.focus();
 }
 function adminPlugins(){return `<div class="admin-intro"><h2>${tx('ui.admin.plugins_title')}</h2><p>${tx('ui.admin.plugins_subtitle')}</p></div>${(state.admin.plugins||[]).map(p=>{const id=p.id||p.key;return `<div class="plugin-card"><span class="plugin-icon">${icon(id==='shoutbox'?'chat':id==='rankings'?'trophy':id==='welcome'?'spark':'puzzle')}</span><div class="plugin-copy"><h3>${e(p.name)}</h3><p>${e(p.description)}</p><small>${e(p.version||'0.1.0')}${p.author?' · '+e(p.author):''}</small></div><button class="switch" role="switch" aria-checked="${!!p.enabled}" aria-label="${tx('ui.admin.module_label',{name:p.name})}" data-action="toggle-plugin" data-id="${e(id)}" data-enabled="${p.enabled?'1':'0'}"></button></div>`;}).join('')}<div class="notice"><strong>${tx('ui.admin.extensions_title')}</strong><p>${tx('ui.admin.extensions_help')}</p></div>`;}
-function adminUsers(){const users=state.adminUserMatches===null?(state.admin.users||[]):state.adminUserMatches;return `<div class="admin-intro"><h2>${tx('ui.admin.users_title')}</h2><p>${tx('ui.admin.users_subtitle')}</p></div>
-<form data-form="admin-user-search" class="form-row"><div class="form-error" role="alert"></div><label class="field"><span>${tx('ui.admin.search_users_label')}</span><input name="q" value="${e(state.adminUserTerm)}" minlength="2" maxlength="80" required placeholder="${tx('ui.admin.search_users_hint')}"></label><div class="field"><span>&nbsp;</span><button class="button button-secondary" type="submit">${icon('search')}${tx('ui.admin.search_users_button')}</button>${state.adminUserMatches!==null?`<button type="button" class="button button-small button-secondary" data-action="admin-users-reset">${tx('ui.admin.search_users_reset')}</button>`:''}</div></form>
-<p class="form-note">${state.adminUserMatches===null?tx('ui.admin.search_users_help'):state.adminUserMatches.length?tx('ui.admin.search_users_count',{count:count(state.adminUserMatches.length)}):tx('ui.admin.search_users_none')}</p>${users.map(u=>`<div class="admin-user">${avatar(u)}<div class="admin-user-info"><strong>${e(u.name)} <small>(#${Number(u.id)})</small>${role(u)}${u.is_banned?` <span class="tag tag-private">${tx('ui.admin.blocked')}</span>`:''}</strong><small>${e(u.email||tr('ui.admin.joined',{date:relative(u.created_at)}))}</small></div>${u.role!=='admin'&&u.id!==state.user?.id?`<button class="button button-small ${u.is_banned?'button-secondary':'button-danger'}" data-action="ban-user" data-id="${Number(u.id)}" data-banned="${u.is_banned?'1':'0'}">${e(u.is_banned?tr('ui.common.unblock'):tr('ui.common.block'))}</button>`:''}</div>`).join('')}${!users.length?empty(tr('ui.admin.no_users'),tr('ui.admin.no_users_help'),'users'):''}`;}
+function adminUsers() {
+    const search = state.adminUserSearch;
+    const users = search?.matches ?? state.admin.users ?? [];
+    const status = search?.filters.status || '';
+    return `<div class="admin-intro"><h2>${tx('ui.admin.users_title')}</h2><p>${tx('ui.admin.users_subtitle')}</p></div>
+        <form data-form="admin-user-search" class="wx-feed-filters">
+            <label class="field"><span>${tx('ui.admin.search_users_label')}</span>
+                <input type="search" id="admin-user-query" name="q" value="${e(search?.filters.q)}" minlength="2" maxlength="80" placeholder="${tx('ui.admin.search_users_hint')}">
+            </label>
+            <label class="field"><span>${tx('ui.admin.user_status')}</span>
+                <select name="status">
+                    <option value="">${tx('ui.admin.users_all')}</option>
+                    <option value="active"${status === 'active' ? ' selected' : ''}>${tx('ui.admin.users_active')}</option>
+                    <option value="blocked"${status === 'blocked' ? ' selected' : ''}>${tx('ui.admin.users_blocked')}</option>
+                </select>
+            </label>
+            <div class="wx-feed-filter-actions">
+                <button type="submit" class="button button-secondary">${icon('search')}${tx('ui.admin.search_users_button')}</button>
+                ${search ? `<button type="button" class="button button-ghost" data-action="admin-users-reset">${tx('ui.admin.search_users_reset')}</button>` : ''}
+            </div>
+            <div class="form-error" role="alert"></div>
+        </form>
+        <p class="form-note">${search
+            ? users.length ? tx('ui.admin.search_users_count', {count: count(users.length)}) : tx('ui.admin.search_users_none')
+            : tx('ui.admin.search_users_help')}</p>
+        ${users.map(user => `<div class="admin-user">${avatar(user)}
+            <div class="admin-user-info"><strong>${e(user.name)} <small>(#${Number(user.id)})</small>${role(user)}
+                ${user.is_banned ? `<span class="tag tag-private">${tx('ui.admin.blocked')}</span>` : ''}</strong>
+                <small>${e(user.email || tr('ui.admin.joined', {date: relative(user.created_at)}))}</small>
+            </div>
+            ${user.role !== 'admin' && user.id !== state.user?.id ? `<button type="button" class="button button-small ${user.is_banned ? 'button-secondary' : 'button-danger'}" data-action="ban-user" data-id="${Number(user.id)}" data-banned="${user.is_banned ? '1' : '0'}">
+                ${tx(user.is_banned ? 'ui.common.unblock' : 'ui.common.block')}</button>` : ''}
+        </div>`).join('')}
+        ${!search && !users.length ? empty(tr('ui.admin.no_users'), tr('ui.admin.no_users_help'), 'users') : ''}`;
+}
+
+async function lookupAdminUsers(filters) {
+    const {data} = await request('/api/admin/users/search?' + new URLSearchParams(filters));
+    return data;
+}
+
+function confirmAdminUserBan(button, id) {
+    const banned = button.dataset.banned === '1';
+    const user = (state.adminUserSearch?.matches ?? state.admin.users).find(account => account.id === id);
+    confirmModal(tr(banned ? 'ui.admin.unblock_title' : 'ui.admin.block_title'),
+        tr(banned ? 'ui.admin.unblock_body' : 'ui.admin.block_body', {name: user?.name || tr('ui.user.fallback')}),
+        tr(banned ? 'ui.common.unblock' : 'ui.common.block'), async () => {
+            const {user: updated} = await request(`/api/admin/users/${id}`, {method: 'PATCH', body: {is_banned: !banned}});
+            closeDialog();
+            const search = state.adminUserSearch;
+            if (search) {
+                const status = search.filters.status;
+                search.matches = search.matches.map(account => account.id === id ? {...account, ...updated} : account)
+                    .filter(account => !status || account.is_banned === (status === 'blocked'));
+            }
+            await refreshAdmin();
+            if (search && state.adminUserSearch === search) {
+                const matches = await lookupAdminUsers(search.filters);
+                if (state.adminUserSearch === search) {
+                    search.matches = matches;
+                    if (state.route?.name === 'admin' && state.adminTab === 'users') renderAdminView();
+                }
+            }
+            toast(tr(banned ? 'ui.admin.access_restored' : 'ui.admin.user_blocked'));
+        }, !banned);
+}
 function adminGroups(){
     const groups=state.groupData?.groups||[];
     const users=state.admin?.users||[];
@@ -3026,8 +3089,12 @@ case 'admin-tab':
     if (state.route?.name === 'admin') renderAdminView();
     break;
 case 'toggle-plugin':await request(`/api/admin/plugins/${encodeURIComponent(button.dataset.id)}`,{method:'PATCH',body:{enabled:button.dataset.enabled!=='1'}});await loadBootstrap();await refreshAdmin();await Promise.allSettled([refreshShouts(true),refreshRankings()]);toast(tr('ui.admin.module_saved'));break;
-case 'ban-user':{const banned=button.dataset.banned==='1';const u=(state.adminUserMatches||state.admin.users).find(u=>u.id===id);confirmModal(banned?tr('ui.admin.unblock_title'):tr('ui.admin.block_title'),banned?tr('ui.admin.unblock_body',{name:u?.name||tr('ui.user.fallback')}):tr('ui.admin.block_body',{name:u?.name||tr('ui.user.fallback')}),banned?tr('ui.common.unblock'):tr('ui.common.block'),async()=>{await request(`/api/admin/users/${id}`,{method:'PATCH',body:{is_banned:!banned}});closeDialog();await refreshAdmin();if(state.adminUserMatches!==null){const result=await request('/api/admin/users/search?q='+encodeURIComponent(state.adminUserTerm));state.adminUserMatches=result.data;renderAdminView();}toast(banned?tr('ui.admin.access_restored'):tr('ui.admin.user_blocked'));},!banned);}break;
-case 'admin-users-reset':state.adminUserMatches=null;state.adminUserTerm='';renderAdminView();break;
+case 'ban-user':confirmAdminUserBan(button,id);break;
+case 'admin-users-reset':
+    state.adminUserSearch = null;
+    renderAdminView();
+    $('#admin-user-query').focus({preventScroll: true});
+    break;
 case 'group-clear-search':state.groupUserMatches=null;state.groupUserTerm='';renderAdminView();break;
 case 'group-delete':{const group=state.groupData?.groups?.find(g=>g.id===id);if(!group)break;confirmModal(tr('ui.groups.delete_title'),tr('ui.groups.delete_confirm',{name:group.name}),tr('ui.common.delete'),async()=>{await request(`/api/admin/groups/${id}`,{method:'DELETE'});closeDialog();await refreshGroups();renderAdminView();toast(tr('ui.groups.saved'));});}break;
 case 'new-category':categoryModal();break;
@@ -3219,7 +3286,15 @@ case 'category': {
     toast(tr(id ? 'ui.admin.category_saved' : 'ui.admin.category_created'));
     break;
 }
-case 'admin-user-search':{const q=(values.q||'').trim();const result=await request('/api/admin/users/search?q='+encodeURIComponent(q));state.adminUserTerm=q;state.adminUserMatches=result.data;renderAdminView();}break;
+case 'admin-user-search': {
+    const filters = {q: values.q.trim(), status: values.status};
+    const matches = filters.q || filters.status ? await lookupAdminUsers(filters) : null;
+    if (!form.isConnected) break;
+    state.adminUserSearch = matches === null ? null : {filters, matches};
+    renderAdminView();
+    $('#admin-user-query').focus({preventScroll: true});
+    break;
+}
 case 'group-user-search':{const q=(values.q||'').trim();const r=await request('/api/admin/groups/users?q='+encodeURIComponent(q));state.groupUserTerm=q;state.groupUserMatches=r.data;renderAdminView();}break;
 case 'group-create':await request('/api/admin/groups',{method:'POST',body:{name:values.name}});await refreshGroups();renderAdminView();toast(tr('ui.groups.saved'));break;
 case 'group-rename':await request(`/api/admin/groups/${Number(form.dataset.id)}`,{method:'PATCH',body:{name:values.name}});await refreshGroups();renderAdminView();toast(tr('ui.groups.saved'));break;

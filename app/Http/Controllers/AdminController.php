@@ -22,8 +22,11 @@ class AdminController extends Controller
         if (is_string($request->input('q'))) {
             $request->merge(['q' => trim($request->input('q'))]);
         }
-        $data = $request->validate(['q' => 'required|string|min:2|max:80']);
-        $results = AdminUserLookup::search($data['q'])->get([
+        $data = $request->validate([
+            'q' => 'required_without:status|nullable|string|min:2|max:80',
+            'status' => 'nullable|in:active,blocked',
+        ]);
+        $results = AdminUserLookup::search($data['q'] ?? '', $data['status'] ?? null)->get([
             'id', 'name', 'email', 'role', 'is_banned', 'created_at',
         ]);
         return response()->json(['data' => $results->map(static fn ($u) => [
