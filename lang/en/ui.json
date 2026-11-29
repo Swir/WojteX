@@ -317,6 +317,7 @@
   "ui.post.code_copied": "Code copied.",
   "ui.post.code_selected": "Code selected. Use your device’s copy command.",
   "ui.post.copy_link_label": "Copy link to post number :number",
+  "ui.post.permalink_label": "Go to post number :number",
   "ui.post.link_title": "Link to post",
   "ui.post.link_address": "Post address",
   "ui.post.link_copied": "Post link copied.",
