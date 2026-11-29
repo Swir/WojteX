@@ -855,11 +855,45 @@ function postAttachments(attachments) {
     return `<div class="attachments">${attachments.map(file => {
         const id = Number(file.id);
         const name = file.name || file.original_name || tr('ui.post.attachment');
-        return `<div class="wx-attachment-actions">
+        return `<div class="wx-attachment-actions" data-attachment-link-row>
             <a class="attachment" href="/attachments/${id}" target="_blank" rel="noopener noreferrer">${icon('paperclip')}${e(name)}${file.size ? `<span class="muted">(${formatBytes(file.size)})</span>` : ''}</a>
             ${file.preview_url ? `<button type="button" class="button button-small button-secondary" data-action="preview-attachment" data-id="${id}" data-name="${e(name)}" aria-label="${tx('ui.attachment.preview_label', {name})}">${icon('eye')}${tx('ui.attachment.preview')}</button>` : ''}
+            ${attachmentCopyButton(name)}
+            <p class="wx-attachment-copy-status" data-attachment-copy-status role="status"></p>
         </div>`;
     }).join('')}</div>`;
+}
+
+function attachmentCopyButton(name) {
+    return `<button type="button" class="button button-small button-ghost" data-action="copy-attachment" aria-label="${tx('ui.attachment.copy_link_label', {name})}">
+        ${icon('link')}${tx('ui.topic.copy')}
+    </button>`;
+}
+
+async function copyAttachmentLink(button) {
+    const row = button.closest('[data-attachment-link-row]');
+    const url = $('a.attachment', row).href;
+    const status = $('[data-attachment-copy-status]', row);
+    status.textContent = '';
+    const copied = await writeClipboardText(url);
+    if (!button.isConnected || button.closest('dialog:not([open])')) return;
+    let label = $('[data-attachment-copy-field]', row);
+    if (copied) {
+        label?.remove();
+        status.textContent = tr('ui.attachment.link_copied');
+        return;
+    }
+    if (!label) {
+        label = document.createElement('label');
+        label.className = 'field wx-attachment-copy-field';
+        label.dataset.attachmentCopyField = '';
+        label.innerHTML = `<span>${tx('ui.attachment.link_address')}</span><input type="text" readonly>`;
+        row.append(label);
+    }
+    const field = $('input', label);
+    field.value = url;
+    field.focus();
+    field.select();
 }
 const quotePointerText = new WeakMap();
 let quoteSelectionButton;
@@ -2157,11 +2191,13 @@ async function loadThreadAttachments(form, {term, kind}, before = null) {
         const result = await request(`/api/threads/${thread}/attachments?${query}`, {signal: controller.signal});
         if (!active()) return;
         const previous = list.children.length;
-        list.insertAdjacentHTML('beforeend', result.data.map(file => `<li>
+        list.insertAdjacentHTML('beforeend', result.data.map(file => `<li data-attachment-link-row>
             <div class="wx-thread-attachment-links">
                 <a class="attachment" href="/attachments/${Number(file.id)}" target="_blank" rel="noopener noreferrer">${icon('download')}${e(file.name)} <span class="muted">(${e(formatBytes(file.size))})</span></a>
                 <a class="button button-small button-ghost" href="#/thread/${thread}?post=${Number(file.post_id)}" aria-label="${tx('ui.attachment.thread_source_label', {name: file.name})}" data-action="thread-attachment-post" data-id="${Number(file.post_id)}">${tx('ui.attachment.thread_source')}${icon('arrow-up-right')}</a>
+                ${attachmentCopyButton(file.name)}
             </div>
+            <p class="wx-attachment-copy-status" data-attachment-copy-status role="status"></p>
             ${file.previewable ? `<details data-thread-attachment-preview="${Number(file.id)}">
                 <summary>${tx('ui.attachment.preview')}</summary>
                 <div class="wx-attachment-preview">
@@ -2781,6 +2817,7 @@ case 'thread-post-search-more': {
     break;
 }
 case 'thread-attachments':await openThreadAttachments();break;
+case 'copy-attachment':await copyAttachmentLink(button);break;
 case 'thread-attachments-more':
     await loadThreadAttachments(button.form, {term: button.form.dataset.query, kind: button.form.dataset.kind}, Number(button.dataset.before));
     break;
