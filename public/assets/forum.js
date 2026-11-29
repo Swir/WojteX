@@ -1724,7 +1724,6 @@ function focusAdminCategoryAction(action, id) {
 function adminPlugins(){return `<div class="admin-intro"><h2>${tx('ui.admin.plugins_title')}</h2><p>${tx('ui.admin.plugins_subtitle')}</p></div>${(state.admin.plugins||[]).map(p=>{const id=p.id||p.key;return `<div class="plugin-card"><span class="plugin-icon">${icon(id==='shoutbox'?'chat':id==='rankings'?'trophy':id==='welcome'?'spark':'puzzle')}</span><div class="plugin-copy"><h3>${e(p.name)}</h3><p>${e(p.description)}</p><small>${e(p.version||'0.1.0')}${p.author?' · '+e(p.author):''}</small></div><button class="switch" role="switch" aria-checked="${!!p.enabled}" aria-label="${tx('ui.admin.module_label',{name:p.name})}" data-action="toggle-plugin" data-id="${e(id)}" data-enabled="${p.enabled?'1':'0'}"></button></div>`;}).join('')}<div class="notice"><strong>${tx('ui.admin.extensions_title')}</strong><p>${tx('ui.admin.extensions_help')}</p></div>`;}
 function adminUsers() {
     const search = state.adminUserSearch;
-    const users = search?.matches ?? state.admin.users ?? [];
     const status = search?.filters.status || '';
     return `<div class="admin-intro"><h2>${tx('ui.admin.users_title')}</h2><p>${tx('ui.admin.users_subtitle')}</p></div>
         <form data-form="admin-user-search" class="wx-feed-filters">
@@ -1744,7 +1743,13 @@ function adminUsers() {
             </div>
             <div class="form-error" role="alert"></div>
         </form>
-        <p class="form-note">${search
+        <div data-admin-user-results>${adminUserResults()}</div>`;
+}
+
+function adminUserResults() {
+    const search = state.adminUserSearch;
+    const users = search?.matches ?? state.admin.users ?? [];
+    return `<p class="form-note">${search
             ? users.length ? tx('ui.admin.search_users_count', {count: count(users.length)}) : tx('ui.admin.search_users_none')
             : tx('ui.admin.search_users_help')}</p>
         ${users.map(user => `<div class="admin-user">${avatar(user)}
@@ -1756,6 +1761,18 @@ function adminUsers() {
                 ${tx(user.is_banned ? 'ui.common.unblock' : 'ui.common.block')}</button>` : ''}
         </div>`).join('')}
         ${!search && !users.length ? empty(tr('ui.admin.no_users'), tr('ui.admin.no_users_help'), 'users') : ''}`;
+}
+
+function repaintAdminUserResults() {
+    const region = $('[data-admin-user-results]');
+    if (!region) return;
+    const active = document.activeElement;
+    const focusedId = region.contains(active) ? active.dataset.id : null;
+    region.innerHTML = adminUserResults();
+    if (focusedId) {
+        const control = $(`[data-action="ban-user"][data-id="${Number(focusedId)}"]`, region);
+        (control || $('#admin-user-query')).focus({preventScroll: true});
+    }
 }
 
 async function lookupAdminUsers(filters) {
@@ -1771,18 +1788,27 @@ function confirmAdminUserBan(button, id) {
         tr(banned ? 'ui.common.unblock' : 'ui.common.block'), async () => {
             const {user: updated} = await request(`/api/admin/users/${id}`, {method: 'PATCH', body: {is_banned: !banned}});
             closeDialog();
-            const search = state.adminUserSearch;
+            const updateStatus = account => account.id === id ? {...account, ...updated} : account;
+            const overview = {...state.admin, users: (state.admin.users || []).map(updateStatus)};
+            state.admin = overview;
+            const search = state.adminUserSearch ? {...state.adminUserSearch} : null;
             if (search) {
                 const status = search.filters.status;
-                search.matches = search.matches.map(account => account.id === id ? {...account, ...updated} : account)
+                search.matches = search.matches.map(updateStatus)
                     .filter(account => !status || account.is_banned === (status === 'blocked'));
+                state.adminUserSearch = search;
             }
-            await refreshAdmin();
+            repaintAdminUserResults();
+            const fresh = await request('/api/admin');
+            if (state.admin === overview) {
+                state.admin = fresh;
+                if (!state.adminUserSearch) repaintAdminUserResults();
+            }
             if (search && state.adminUserSearch === search) {
                 const matches = await lookupAdminUsers(search.filters);
                 if (state.adminUserSearch === search) {
                     search.matches = matches;
-                    if (state.route?.name === 'admin' && state.adminTab === 'users') renderAdminView();
+                    repaintAdminUserResults();
                 }
             }
             toast(tr(banned ? 'ui.admin.access_restored' : 'ui.admin.user_blocked'));

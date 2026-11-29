@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Keep administrator account searches and filters intact while the results refresh after blocking or unblocking a user.
 - Navigate administrator tabs with the arrow, Home and End keys and activate them with Enter or Space.
 - Preview a queued image locally before uploading it as an attachment.
 - Jump to the first unread post directly from the header of a followed discussion.
