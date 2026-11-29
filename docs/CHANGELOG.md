@@ -3,6 +3,7 @@
 ## Unreleased
 
 - Ask the built-in assistant about public forum activity and open the discussions cited in its answer.
+- Copy the assistant’s answer with the original question and direct links to cited discussions.
 - Open the full correspondence with one account by choosing the participant’s name on a private message.
 
 - Find sent and received private messages by the other participant's name, with an optional text search.
