@@ -18,6 +18,7 @@
   "server.assistant_busy": "The assistant is already preparing an analysis. Try again shortly.",
   "server.assistant_already_done": "The proposed action has already been applied.",
   "server.assistant_briefing_stale": "The topic queue changed during analysis. Generate the briefing again.",
+  "server.assistant_review_stale": "The source posts changed during analysis. Review the topic again.",
   "server.registration_closed": "Registration is currently closed.",
   "server.invalid_credentials": "Incorrect email address or password.",
   "server.bookmarks_login": "Sign in to see your saved topics.",

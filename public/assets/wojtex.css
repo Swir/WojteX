@@ -334,7 +334,7 @@
 .wx-assistant-priorities .button { max-width: 100%; margin: 0; text-align: start; white-space: normal; overflow-wrap: anywhere; }
 .wx-assistant-priorities p { margin: 0 0 8px; }
 .wx-assistant-topic-search { margin-top: 12px; }
-.wx-assistant-topic-search summary { padding: 10px 0; min-height: 44px; color: var(--accent); cursor: pointer; }
+:is(.wx-assistant-topic-search, .wx-assistant-review-sources) summary { padding: 10px 0; min-height: 44px; color: var(--accent); cursor: pointer; }
 .wx-assistant-topic-choice { width: 100%; border: 0; background: transparent; color: var(--text); text-align: start; }
 .wx-assistant-form { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 8px; margin: 16px 0; }
 .wx-assistant-form .field { flex: 1 1 15rem; min-width: 0; margin: 0; }

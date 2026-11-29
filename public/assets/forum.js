@@ -1514,6 +1514,13 @@ async function reviewAssistantTopic(form, id) {
         result.innerHTML = `
             <h3 tabindex="-1">${e(thread.title)}</h3>
             <p class="wx-assistant-help">${tx('ui.assistant.sample', {sample: count(data.sampled_posts), total: count(data.total_posts)})}</p>
+            ${data.sources?.length ? `<details class="wx-assistant-review-sources wx-assistant-list">
+                <summary>${tx('ui.assistant.sources')}</summary>
+                <ul>${data.sources.map(source => `<li>
+                    <p class="wx-assistant-text">${e(source.excerpt)}</p>
+                    <a class="button button-small button-ghost" href="#/thread/${Number(thread.id)}?post=${Number(source.id)}">${tx('ui.assistant.open_source')}${icon('arrow-up-right')}</a>
+                </li>`).join('')}</ul>
+            </details>` : ''}
             <h4>${tx('ui.assistant.summary')}</h4><p class="wx-assistant-text">${e(review.summary)}</p>
             <h4>${action ? tx(action.label) : tx('ui.assistant.no_action')}</h4>
             <p class="wx-assistant-text">${e(review.reason)}</p>
