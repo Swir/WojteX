@@ -861,7 +861,35 @@ function trackThreadReads(detail) {
     readTracker.refresh();
 }
 
-function postCard(p,number){const canEdit=state.user&&(state.user.id===p.author?.id||isMod())&&(!state.thread?.thread?.is_locked||isMod())&&(state.thread?.can_reply!==false||isMod());return `<article class="panel post-card" id="post-${Number(p.id)}"><div class="post-top">${avatar(p.author)}<div class="post-author"><strong>${e(p.author?.name||tr('ui.user.fallback'))}</strong>${role(p.author)}<small><time title="${e(dateTitle(p.created_at))}">${e(relative(p.created_at))}</time>${e(p.updated_at&&p.updated_at!==p.created_at?tr('ui.common.edited_suffix'):'')}</small></div><span class="post-number">#${number}</span></div><div class="post-body">${p.body_html||e(p.body).replace(/\n/g,'<br>')}</div>${postAttachments(p.attachments)}<div class="post-actions"><div class="post-actions-group"><button type="button" class="subtle-button wx-copy-post" data-action="copy-post" data-id="${Number(p.id)}" aria-label="${tx('ui.post.copy_link_label',{number})}">${icon('link')}${tx('ui.post.copy_link')}</button><button class="reaction-button ${p.reacted?'active':''}" data-action="react" data-id="${Number(p.id)}" aria-pressed="${!!p.reacted}" ${state.thread?.can_reply===false?'disabled':state.user?.id===p.author?.id?`disabled title="${tx('ui.post.own_reaction')}"`:''}>${icon('heart')}<span>${count(p.reactions_count)}</span></button>${state.thread?.can_reply===false?'':`<button class="subtle-button" data-action="quote" data-id="${Number(p.id)}">${tx('ui.post.quote')}</button>`}</div>${canEdit?`<div class="post-actions-group"><button class="subtle-button" data-action="edit-post" data-id="${Number(p.id)}">${tx('ui.common.edit')}</button><button class="subtle-button" data-action="attach-post" data-id="${Number(p.id)}">${tx('ui.post.add_file')}</button>${number!==1?`<button class="subtle-button" data-action="delete-post" data-id="${Number(p.id)}">${tx('ui.common.delete')}</button>`:''}</div>`:''}</div></article>`;}
+function postCard(p, number) {
+    const canEdit = state.user && (state.user.id === p.author?.id || isMod())
+        && (!state.thread?.thread?.is_locked || isMod()) && (state.thread?.can_reply !== false || isMod());
+    const id = Number(p.id);
+    return `<article class="panel post-card" id="post-${id}">
+        <div class="post-top">
+            ${avatar(p.author)}
+            <div class="post-author"><strong>${e(p.author?.name || tr('ui.user.fallback'))}</strong>${role(p.author)}
+                <small><time title="${e(dateTitle(p.created_at))}">${e(relative(p.created_at))}</time>${e(p.updated_at && p.updated_at !== p.created_at ? tr('ui.common.edited_suffix') : '')}</small>
+            </div>
+            <a class="post-number" href="#/thread/${Number(state.thread.thread.id)}?post=${id}" data-action="post-permalink"
+                aria-label="${tx('ui.post.permalink_label', {number})}">#${number}</a>
+        </div>
+        <div class="post-body">${p.body_html || e(p.body).replace(/\n/g, '<br>')}</div>
+        ${postAttachments(p.attachments)}
+        <div class="post-actions">
+            <div class="post-actions-group">
+                <button type="button" class="subtle-button wx-copy-post" data-action="copy-post" data-id="${id}" aria-label="${tx('ui.post.copy_link_label', {number})}">${icon('link')}${tx('ui.post.copy_link')}</button>
+                <button class="reaction-button ${p.reacted ? 'active' : ''}" data-action="react" data-id="${id}" aria-pressed="${!!p.reacted}" ${state.thread?.can_reply === false ? 'disabled' : state.user?.id === p.author?.id ? `disabled title="${tx('ui.post.own_reaction')}"` : ''}>${icon('heart')}<span>${count(p.reactions_count)}</span></button>
+                ${state.thread?.can_reply === false ? '' : `<button class="subtle-button" data-action="quote" data-id="${id}">${tx('ui.post.quote')}</button>`}
+            </div>
+            ${canEdit ? `<div class="post-actions-group">
+                <button class="subtle-button" data-action="edit-post" data-id="${id}">${tx('ui.common.edit')}</button>
+                <button class="subtle-button" data-action="attach-post" data-id="${id}">${tx('ui.post.add_file')}</button>
+                ${number !== 1 ? `<button class="subtle-button" data-action="delete-post" data-id="${id}">${tx('ui.common.delete')}</button>` : ''}
+            </div>` : ''}
+        </div>
+    </article>`;
+}
 function formatBytes(bytes){const unit=bytes>=1024*1024?'megabyte':'kilobyte';const value=bytes>=1024*1024?bytes/1024/1024:Math.ceil(bytes/1024);return new Intl.NumberFormat(activeLocale(),{style:'unit',unit,unitDisplay:'short',maximumFractionDigits:1}).format(value);}
 
 function postAttachments(attachments) {
@@ -3164,6 +3192,16 @@ case 'follow-thread': {
 case 'copy-thread':
     await copyForumLink(`#/thread/${state.thread.thread.id}`, tr('ui.topic.link_title'), tr('ui.topic.address'), tr('ui.topic.link_copied'));
     break;
+case 'post-permalink': {
+    if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) break;
+    event.preventDefault();
+    if (button.hash !== location.hash) {
+        history.pushState(history.state, '', button.hash);
+        state.route = routeInfo();
+    }
+    focusThreadTarget(button.closest('.post-card'));
+    break;
+}
 case 'copy-post':
     await copyForumLink(`#/thread/${state.thread.thread.id}?post=${id}`, tr('ui.post.link_title'), tr('ui.post.link_address'), tr('ui.post.link_copied'));
     break;

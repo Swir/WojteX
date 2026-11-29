@@ -54,6 +54,8 @@
 .wx-thread-page .post-card{padding:26px 32px}
 .wx-thread-page .post-author strong{font-size:15px}
 .wx-thread-page .post-author small,.wx-thread-page .post-number{font-size:12px}
+.wx-thread-page a.post-number { color: var(--accent); display: inline-flex; align-items: center; min-height: 44px; padding: 0 8px; border-radius: 8px; }
+.wx-thread-page a.post-number:hover, .wx-thread-page a.post-number:focus-visible { background: var(--accent-soft); }
 .wx-thread-page .role-badge{font-size:9px}
 .wx-thread-page .post-body{line-height:1.85;color:var(--text);margin-top:22px;max-width:85ch}
 :is(.wx-thread-page, .wx-editor-preview) .post-body { font-size: var(--wx-post-font-size); }
