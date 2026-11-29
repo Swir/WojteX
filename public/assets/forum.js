@@ -1415,6 +1415,8 @@ const assistantAnswers = new WeakMap();
 const assistantMetricLabels = {
     new_topics_7d: 'ui.assistant.new_topics',
     new_topics_previous_7d: 'ui.assistant.previous_topics',
+    replies_7d: 'ui.assistant.replies',
+    replies_previous_7d: 'ui.assistant.previous_replies',
     open_unanswered: 'ui.assistant.open_unanswered',
 };
 const assistantActions = {pin: {field: 'is_pinned', label: 'ui.assistant.pin'}, lock: {field: 'is_locked', label: 'ui.assistant.lock'}};

@@ -218,7 +218,8 @@ class ForumAssistantTest extends TestCase
         $moderator = User::factory()->create(['role' => 'moderator']);
         $public = $this->category('Public');
         $private = $this->category('Private', true);
-        $this->topic($admin, $this->category('Private child', false, $private), 'Private discussion');
+        $hiddenChild = $this->topic($admin, $this->category('Private child', false, $private), 'Private discussion');
+        $this->postBody($admin, $hiddenChild, 'A non-public reply.');
         $old = $this->topic($admin, $public, 'Long wait');
         DB::table('threads')->where('id', $old)->update(['created_at' => now()->subDays(8)]);
         $locked = $this->topic($admin, $public, 'Closed already');
@@ -235,9 +236,23 @@ class ForumAssistantTest extends TestCase
         DB::table('threads')->where('id', $hidden)->update(['created_at' => now()->subDays(8)]);
         $answered = $this->topic($admin, $public, 'Answered already');
         $this->postBody($admin, $answered, 'A reply.');
+        $archive = $this->topic($admin, $public, 'Archive discussion');
+        DB::table('threads')->where('id', $archive)->update(['created_at' => now()->subDays(30), 'is_locked' => true]);
+        foreach ([
+            'Exactly seven days old' => now()->subDays(7),
+            'Before current period' => now()->subDays(7)->subSecond(),
+            'Exactly fourteen days old' => now()->subDays(14),
+            'Too old' => now()->subDays(14)->subSecond(),
+            'Future reply' => now()->addSecond(),
+        ] as $body => $timestamp) {
+            $this->postBody($admin, $archive, $body, $timestamp);
+        }
         for ($index = 1; $index <= 9; $index++) $this->topic($admin, $public, 'Public question '.$index);
 
-        $metrics = ['new_topics_7d' => 11, 'new_topics_previous_7d' => 2, 'open_unanswered' => 10];
+        $metrics = [
+            'new_topics_7d' => 11, 'new_topics_previous_7d' => 2,
+            'replies_7d' => 2, 'replies_previous_7d' => 2, 'open_unanswered' => 10,
+        ];
         $priority = ['topic_id' => $old, 'reason' => 'This topic has waited the longest.'];
         Http::fake([self::MODEL_URL => function (ModelRequest $request) use ($metrics, $priority, $old) {
             $body = $request->data();
@@ -308,6 +323,7 @@ class ForumAssistantTest extends TestCase
 
         $this->actingAs($admin)->postJson(self::OVERVIEW.'/briefing')->assertOk()
             ->assertJsonPath('metrics.new_topics_7d', 0)->assertJsonPath('metrics.new_topics_previous_7d', 0)
+            ->assertJsonPath('metrics.replies_7d', 0)->assertJsonPath('metrics.replies_previous_7d', 0)
             ->assertJsonPath('metrics.open_unanswered', 0)
             ->assertJsonPath('briefing.priorities', []);
     }
@@ -325,7 +341,10 @@ class ForumAssistantTest extends TestCase
         $this->postBody($admin, $active, 'Post contents are outside the question context.');
         $question = 'Który temat czeka na odpowiedź?';
         $answer = 'Temat „Waiting for help” wciąż czeka na pierwszą odpowiedź.';
-        $metrics = ['new_topics_7d' => 1, 'new_topics_previous_7d' => 0, 'open_unanswered' => 1];
+        $metrics = [
+            'new_topics_7d' => 1, 'new_topics_previous_7d' => 0,
+            'replies_7d' => 1, 'replies_previous_7d' => 0, 'open_unanswered' => 1,
+        ];
         Http::fake([self::MODEL_URL => function (ModelRequest $request) use ($old, $active, $question, $answer, $metrics) {
             $this->assertArrayNotHasKey('tools', $request->data());
             $context = $request->data()['messages'][1]['content'];
@@ -426,11 +445,12 @@ class ForumAssistantTest extends TestCase
         return $topic;
     }
 
-    private function postBody(User $author, int $topic, string $body): void
+    private function postBody(User $author, int $topic, string $body, ?\DateTimeInterface $postedAt = null): void
     {
+        $postedAt ??= now();
         DB::table('posts')->insert([
             'thread_id' => $topic, 'user_id' => $author->id, 'body' => $body,
-            'created_at' => now(), 'updated_at' => now(),
+            'created_at' => $postedAt, 'updated_at' => $postedAt,
         ]);
     }
 }
