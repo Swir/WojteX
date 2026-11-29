@@ -2,7 +2,7 @@
 
 Wejdź w **Administracja → Asystent AI**. Zakładka pokazuje publiczne tematy najdłużej czekające na odpowiedź oraz niedawno aktywne dyskusje. Przy skonfigurowanym modelu wybierz **Szukaj tematu po tytule**, aby znaleźć też starszy wątek. Z menu moderacji publicznego wątku możesz otworzyć Asystenta z wybranym tematem.
 
-**Przegląd publicznego forum** pokazuje liczbę tematów rozpoczętych w ostatnich siedmiu dniach i bieżącą liczbę otwartych tematów bez odpowiedzi. Przycisk **Przygotuj raport AI** wysyła te liczby oraz identyfikatory, tytuły i daty założenia maksymalnie ośmiu najstarszych tematów z kolejki. Raport może wskazać do trzech tematów do sprawdzenia wraz z uzasadnieniem. Kliknij tytuł w raporcie, aby wybrać dyskusję do analizy.
+**Przegląd publicznego forum** pokazuje liczbę nowych tematów z ostatnich siedmiu dni obok liczby z poprzednich siedmiu dni oraz bieżącą liczbę otwartych tematów bez odpowiedzi. Przycisk **Przygotuj raport AI** wysyła te liczby oraz identyfikatory, tytuły i daty założenia maksymalnie ośmiu najstarszych tematów z kolejki. Raport może wskazać do trzech tematów do sprawdzenia wraz z uzasadnieniem. Kliknij tytuł w raporcie, aby wybrać dyskusję do analizy.
 
 Przycisk **Kopiuj raport** kopiuje liczniki, podsumowanie i uzasadnienia wraz z bezpośrednimi linkami do dyskusji. Jeśli przeglądarka blokuje dostęp do schowka, WojteX zaznaczy tekst raportu do ręcznego skopiowania.
 

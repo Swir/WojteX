@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Compare public topics started in two consecutive seven-day periods in the assistant dashboard and copied briefing.
 - Copy a direct attachment link from a post or from the discussion's file list.
 - Insert a numbered list from selected lines in the Markdown editor.
 - Pause an attachment batch after the current file and resume the files still in the queue.

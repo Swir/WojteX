@@ -1294,6 +1294,11 @@ function renderAdminView() {
 
 const assistantReviews = new WeakMap();
 const assistantBriefings = new WeakMap();
+const assistantMetricLabels = {
+    new_topics_7d: 'ui.assistant.new_topics',
+    new_topics_previous_7d: 'ui.assistant.previous_topics',
+    open_unanswered: 'ui.assistant.open_unanswered',
+};
 const assistantActions = {pin: {field: 'is_pinned', label: 'ui.assistant.pin'}, lock: {field: 'is_locked', label: 'ui.assistant.lock'}};
 
 function adminAssistant() {
@@ -1363,8 +1368,9 @@ function assistantBriefing(metrics, model) {
     return `<section class="wx-assistant-briefing" aria-labelledby="assistant-briefing-title">
         <h3 id="assistant-briefing-title">${tx('ui.assistant.briefing')}</h3>
         <dl class="wx-assistant-metrics">
-            <div><dt>${tx('ui.assistant.new_topics')}</dt><dd data-assistant-metric="new_topics_7d">${e(count(metrics.new_topics_7d))}</dd></div>
-            <div><dt>${tx('ui.assistant.open_unanswered')}</dt><dd data-assistant-metric="open_unanswered">${e(count(metrics.open_unanswered))}</dd></div>
+            ${Object.entries(assistantMetricLabels).map(([key, label]) =>
+                `<div><dt>${tx(label)}</dt><dd data-assistant-metric="${key}">${e(count(metrics[key]))}</dd></div>`
+            ).join('')}
         </dl>
         ${model ? `<button type="button" class="button button-secondary" data-action="assistant-briefing">${icon('spark')}${tx('ui.assistant.generate_briefing')}</button>
         <p class="wx-assistant-help" data-assistant-briefing-status role="status"></p>
@@ -1409,10 +1415,7 @@ async function copyAssistantBriefing(button) {
     const {metrics, briefing} = data;
     const sections = [
         tr('ui.assistant.briefing'),
-        [
-            `${tr('ui.assistant.new_topics')} · ${count(metrics.new_topics_7d)}`,
-            `${tr('ui.assistant.open_unanswered')} · ${count(metrics.open_unanswered)}`,
-        ].join('\n'),
+        Object.entries(assistantMetricLabels).map(([key, label]) => `${tr(label)} · ${count(metrics[key])}`).join('\n'),
         tr('ui.assistant.briefing_summary') + '\n' + briefing.summary,
     ];
     if (briefing.priorities.length) {
