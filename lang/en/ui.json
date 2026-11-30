@@ -792,6 +792,7 @@
   "ui.messages.marked_all_read": "Messages marked as read.",
   "ui.messages.already_read": "There were no remaining messages to mark.",
   "ui.messages.pages": "Mailbox pages",
+  "ui.messages.page_position": "Page :current of :last",
   "ui.messages.compose": "Write a message",
   "ui.messages.unread_count": "Unread: :count",
   "ui.messages.recipient": "Find a recipient",

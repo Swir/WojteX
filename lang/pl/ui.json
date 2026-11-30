@@ -792,6 +792,7 @@
   "ui.messages.marked_all_read": "Oznaczono wiadomości jako przeczytane.",
   "ui.messages.already_read": "Nie było już wiadomości do oznaczenia.",
   "ui.messages.pages": "Strony skrzynki",
+  "ui.messages.page_position": "Strona :current z :last",
   "ui.messages.compose": "Napisz wiadomość",
   "ui.messages.unread_count": "Nieprzeczytane: :count",
   "ui.messages.recipient": "Znajdź odbiorcę",

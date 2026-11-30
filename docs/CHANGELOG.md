@@ -20,6 +20,7 @@
 - Return from a private conversation to the folder, page and filters that were open before it.
 - Clear a private conversation’s text filter while keeping the participant and current folder.
 - Keep a private reply draft for its recipient when closing and reopening the composer within the mailbox.
+- Jump directly to a mailbox page while keeping the active folder and search filters.
 - Browse images attached to one post using the preview buttons or the left and right arrow keys.
 - Retry an image that failed to load from its preview in a post or the discussion’s attachment list.
 - Show image dimensions in published attachment previews and in the local preview before upload.
