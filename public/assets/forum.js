@@ -2508,8 +2508,7 @@ async function loadThreadAttachments(form, {term, kind, sort}, cursor = null) {
             ${file.previewable ? `<details data-thread-attachment-preview="${Number(file.id)}">
                 <summary>${tx('ui.attachment.preview')}</summary>
                 <div class="wx-attachment-preview">
-                    <p data-image-status role="status">${tx('ui.attachment.image_loading')}</p>
-                    <img alt="${e(file.name)}" hidden>
+                    ${attachmentPreviewImage(file.name)}
                 </div>
             </details>` : ''}
         </li>`).join(''));
@@ -2965,13 +2964,14 @@ function previewAttachment(button) {
     const download = $('[data-gallery-download]', gallery);
     function showImage() {
         const {id, name} = images[current];
+        const focusPreview = stage.contains(document.activeElement);
         if (position) position.textContent = tr('ui.attachment.image_position', {
             current: count(current + 1), total: count(images.length), name,
         });
         download.href = `/attachments/${id}`;
-        stage.innerHTML = `<p data-image-status role="status">${tx('ui.attachment.image_loading')}</p>
-            <img alt="${e(name)}" hidden>`;
+        stage.innerHTML = attachmentPreviewImage(name);
         loadAttachmentPreview(stage, id);
+        if (focusPreview) $('[data-image-status]', stage).focus({preventScroll: true});
     }
     for (const control of $$('[data-gallery-step]', gallery)) {
         control.addEventListener('click', () => {
@@ -2982,18 +2982,36 @@ function previewAttachment(button) {
     showImage();
 }
 
+function attachmentPreviewImage(name) {
+    return `<p data-image-status role="status" tabindex="-1"></p>
+        <img alt="${e(name)}" tabindex="-1" hidden>
+        <button type="button" class="button button-secondary" data-image-retry hidden>${tx('ui.common.retry')}</button>`;
+}
+
 function loadAttachmentPreview(preview, id) {
     const img = $('img', preview);
     if (img.hasAttribute('src')) return;
     const status = $('[data-image-status]', preview);
+    const retry = $('[data-image-retry]', preview);
+    const url = `/attachments/${id}/preview`;
+    const load = (source) => {
+        status.textContent = tr('ui.attachment.image_loading');
+        if (document.activeElement === retry) status.focus({preventScroll: true});
+        retry.hidden = true;
+        img.src = source;
+    };
     img.addEventListener('load', () => {
-        status.textContent = '';
         img.hidden = false;
-    }, {once: true});
+        if (document.activeElement === status) img.focus({preventScroll: true});
+        status.textContent = '';
+    });
     img.addEventListener('error', () => {
         status.textContent = tr('ui.attachment.image_failed');
-    }, {once: true});
-    img.src = `/attachments/${id}/preview`;
+        retry.hidden = false;
+        if (document.activeElement === status) retry.focus({preventScroll: true});
+    });
+    retry.addEventListener('click', () => load(`${url}?retry=${Date.now()}`));
+    load(url);
 }
 function categoryParentOptions(categories, id, parentId) {
     const categoriesById = new Map(categories.map(category => [category.id, category]));

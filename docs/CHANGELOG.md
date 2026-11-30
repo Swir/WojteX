@@ -9,6 +9,7 @@
 - Start a message to the selected participant from the conversation header, including while searching the conversation.
 - Mark a private conversation as read without clearing unread messages from other participants.
 - Browse images attached to one post using the preview buttons or the left and right arrow keys.
+- Retry an image that failed to load from its preview in a post or the discussion’s attachment list.
 
 - Find sent and received private messages by the other participant's name, with an optional text search.
 - Return to the last available moderation page when reviewing the final report on a page.
