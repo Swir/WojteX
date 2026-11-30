@@ -9,6 +9,7 @@
 - Filter the assistant’s activity counts, discussion queues, title search and AI responses to one public category.
 - Keep the question text when switching the assistant to another category.
 - Select a topic for AI review directly from the unanswered or recent discussion queue.
+- Find the exact topic for assistant review by pasting a link to a discussion or a post.
 - Clear the previous AI review and its moderation controls when another topic is selected.
 - Copy the assistant’s answer with the original question and direct links to cited discussions.
 - Compare replies in public discussions across two consecutive seven-day periods in the assistant dashboard and copied briefing.
