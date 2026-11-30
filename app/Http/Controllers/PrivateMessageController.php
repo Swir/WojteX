@@ -63,24 +63,26 @@ class PrivateMessageController extends Controller
     {
         // Sender and recipient independently control visibility of their copy.
         // The other participant's copy remains available when one hides theirs.
-        $visible = DB::table('private_messages')->where(fn ($q) => $q
-            ->where(fn ($sender) => $sender->where('sender_id', $id)->whereNull('sender_hidden_at'))
-            ->orWhere(fn ($recipient) => $recipient->where('recipient_id', $id)->whereNull('recipient_hidden_at')));
+        $sent = DB::table('private_messages')->where('sender_id', $id)->whereNull('sender_hidden_at');
+        $received = PrivateMessageReadReceiptQuery::received($id);
+        if ($participantId !== null) {
+            $sent->where('recipient_id', $participantId);
+            $received->where('sender_id', $participantId);
+        }
         $unread = PrivateMessageReadReceiptQuery::unread($id);
         $query = match ($folder) {
-            'received' => PrivateMessageReadReceiptQuery::received($id),
-            'unread' => clone $unread,
-            'sent' => DB::table('private_messages')->where('sender_id', $id)->whereNull('sender_hidden_at'),
-            default => $visible,
+            'received' => clone $received,
+            'unread' => (clone $received)->whereNull('read_at'),
+            'sent' => $sent,
+            default => DB::table('private_messages')->where(static fn ($copies) => $copies
+                ->addNestedWhereQuery($sent)
+                ->addNestedWhereQuery($received, 'or')),
         };
         if ($term !== null) {
             $query->whereRaw("body LIKE ? ESCAPE '!'", [PrivateMessageRecipientSearch::likePattern($term)]);
         }
-        $correspondent = 'CASE WHEN private_messages.sender_id = ? THEN private_messages.recipient_id ELSE private_messages.sender_id END';
-        if ($participantId !== null) {
-            $query->whereRaw($correspondent.' = ?', [$id, $participantId]);
-        }
         if ($partner !== null) {
+            $correspondent = 'CASE WHEN private_messages.sender_id = ? THEN private_messages.recipient_id ELSE private_messages.sender_id END';
             $query->whereExists(static fn ($account) => $account->selectRaw('1')->from('users as correspondent')
                 ->whereRaw('correspondent.id = '.$correspondent, [$id])
                 ->whereRaw("correspondent.name LIKE ? ESCAPE '!'", [PrivateMessageRecipientSearch::likePattern($partner)]));
@@ -107,8 +109,7 @@ class PrivateMessageController extends Controller
             ];
         })->values();
         $unreadSummary = $unread->selectRaw('COUNT(*) AS total, MAX(id) AS through_id')->first();
-        $conversationThrough = $participantId === null ? null : PrivateMessageReadReceiptQuery::unread($id)
-            ->where('sender_id', $participantId)->max('id');
+        $conversationThrough = $participantId === null ? null : (clone $received)->whereNull('read_at')->max('id');
         return response()->json([
             'data' => $data,
             'current_page' => $messages->currentPage(),
