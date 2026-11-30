@@ -109,6 +109,7 @@ let summaryRequest;
 let sidebarStarted = false;
 let sidebarViewerGeneration = 0;
 let mailboxSearch = null;
+const privateMessageReplyDrafts = new Map();
 
 async function request(url, options = {}, retried = false) {
     const init = {method:'GET',credentials:'same-origin',...options};
@@ -142,6 +143,7 @@ async function loadBootstrap({initial = false} = {}) {
     acceptI18n(state.bootstrap.i18n);state.user=state.bootstrap.user;state.csrf=state.bootstrap.csrf_token||state.csrf;
     if (previousViewer?.id !== state.user?.id || previousViewer?.created_at !== state.user?.created_at) {
         mailboxSearch = null;
+        clearPrivateMessageReplyDrafts();
         threadAttachmentFilters = null;
         setUnreadMessages(0, -Infinity);
     }
@@ -263,6 +265,7 @@ async function navigate() {
     const mailboxSearchFocused = route.name === 'messages' && ['mailbox-query', 'mailbox-partner'].includes(focused?.id)
         ? focused.id : null;
     if (route.name !== 'messages' || mailboxSearch?.account !== state.user?.id) mailboxSearch = null;
+    if (route.name !== 'messages') clearPrivateMessageReplyDrafts();
     if (route.name !== 'thread' || threadAttachmentFilters?.thread !== route.id) threadAttachmentFilters = null;
     state.route = route;
     state.thread = null;
@@ -307,6 +310,7 @@ async function navigate() {
         const target = denied ? view : content;
         if (route.name === 'messages' && denied) {
             mailboxSearch = null;
+            clearPrivateMessageReplyDrafts();
             setUnreadMessages(0);
         }
         target.innerHTML = `<div class="panel">${empty(title, err.message, err.status === 403 ? 'lock' : 'alert', retry + clearSearch)}</div>`;
@@ -3295,9 +3299,19 @@ function reportMessageModal(id){
         <div class="form-footer"><button type="button" class="button button-ghost" data-action="close-dialog">${tx('ui.common.cancel')}</button><button type="submit" class="button button-primary">${tx('ui.reports.send')}</button></div></form>`,false,'alert');
 }
 
+function clearPrivateMessageReplyDrafts() {
+    privateMessageReplyDrafts.clear();
+    const reply = $('[data-form="private-message-reply"]', dialog);
+    if (reply) {
+        closeDialog();
+        reply.remove();
+    }
+}
+
 function replyMessageModal(button) {
     const messageId = Number(button.dataset.id) || '';
     const recipientId = Number(button.dataset.recipient);
+    const viewer = state.user?.id;
     const action = !messageId ? 'ui.messages.compose' : button.dataset.outgoing === 'true' ? 'ui.messages.write_again' : 'ui.messages.reply';
     const recipient = tr('ui.messages.reply_recipient', {name: button.dataset.name, id: recipientId});
     modal(tr(action), recipient, `<form data-form="private-message-reply" data-id="${messageId}">
@@ -3309,6 +3323,13 @@ function replyMessageModal(button) {
             <button type="submit" class="button button-primary">${icon('send')}${tx('ui.messages.send')}</button>
         </div>
     </form>`, false, 'message');
+    const field = $('[data-form="private-message-reply"] textarea', dialog);
+    field.value = privateMessageReplyDrafts.get(recipientId)?.body ?? '';
+    field.addEventListener('input', () => {
+        if (state.user?.id !== viewer) return;
+        if (field.value) privateMessageReplyDrafts.set(recipientId, {body: field.value});
+        else privateMessageReplyDrafts.delete(recipientId);
+    });
 }
 const editorExampleUrl = 'https://example.com';
 const editorFormats = {
@@ -3742,8 +3763,16 @@ case 'private-message':
 case 'private-message-reply': {
     const account = state.user?.id;
     const mailbox = location.hash;
-    const result = await request('/api/messages', {method: 'POST', body: {recipient_id: Number(values.recipient_id), body: values.body}});
+    const recipient = Number(values.recipient_id);
+    const draft = privateMessageReplyDrafts.get(recipient);
+    const result = await request('/api/messages', {method: 'POST', body: {recipient_id: recipient, body: values.body}});
     if (type === 'private-message-reply') {
+        if (state.user?.id === account && draft?.body === values.body && privateMessageReplyDrafts.get(recipient) === draft) {
+            privateMessageReplyDrafts.delete(recipient);
+            const reopened = $('[data-form="private-message-reply"]', dialog);
+            if (reopened && reopened !== form && Number(reopened.elements.recipient_id.value) === recipient
+                && reopened.elements.body.value === values.body) reopened.elements.body.value = '';
+        }
         if (form.isConnected && dialog.open && form.elements.body.value === values.body) {
             closeDialog();
             if (state.user?.id === account && state.route?.name === 'messages' && location.hash === mailbox) {
@@ -3751,7 +3780,7 @@ case 'private-message-reply': {
                 if (location.hash === mailbox) {
                     const source = form.dataset.id
                         ? $(`[data-action="message-reply"][data-id="${Number(form.dataset.id)}"]`)
-                        : $(`.wx-mailbox-heading [data-action="message-reply"][data-recipient="${Number(values.recipient_id)}"]`);
+                        : $(`.wx-mailbox-heading [data-action="message-reply"][data-recipient="${recipient}"]`);
                     (source || $('.wx-mailbox-nav [aria-current="page"]'))?.focus();
                 }
             }
