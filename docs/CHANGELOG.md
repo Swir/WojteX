@@ -5,6 +5,7 @@
 - Ask the built-in assistant about public forum activity and open the discussions cited in its answer.
 - Filter the assistant’s activity counts, discussion queues, title search and AI responses to one public category.
 - Keep the question text when switching the assistant to another category.
+- Select a topic for AI review directly from the unanswered or recent discussion queue.
 - Copy the assistant’s answer with the original question and direct links to cited discussions.
 - Compare replies in public discussions across two consecutive seven-day periods in the assistant dashboard and copied briefing.
 - Open the full correspondence with one account by choosing the participant’s name on a private message.

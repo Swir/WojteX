@@ -612,6 +612,8 @@
   "ui.assistant.search_results": "Znaleziono :count.",
   "ui.assistant.search_empty": "Żaden publiczny temat nie pasuje do tego tytułu.",
   "ui.assistant.analyze": "Przeanalizuj",
+  "ui.assistant.choose_review": "Do analizy",
+  "ui.assistant.choose_review_label": "Wybierz do analizy · :name",
   "ui.assistant.analyzing": "Model analizuje dyskusję…",
   "ui.assistant.unanswered": "Najdłużej bez odpowiedzi",
   "ui.assistant.recent": "Ostatnio aktywne dyskusje",

@@ -612,6 +612,8 @@
   "ui.assistant.search_results": "Found :count.",
   "ui.assistant.search_empty": "No public topics match that title.",
   "ui.assistant.analyze": "Analyze discussion",
+  "ui.assistant.choose_review": "Select for review",
+  "ui.assistant.choose_review_label": "Select for review · :name",
   "ui.assistant.analyzing": "The model is reviewing the discussion…",
   "ui.assistant.unanswered": "Longest waiting for a reply",
   "ui.assistant.recent": "Recently active discussions",

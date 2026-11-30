@@ -362,6 +362,9 @@
 .wx-assistant-list h3 { font-size: 15px; }
 .wx-assistant-list ul { list-style: none; padding: 0; margin: 8px 0 0; }
 .wx-assistant-list li { border-top: 1px solid var(--line); padding: 8px 0; overflow-wrap: anywhere; }
+.wx-assistant-topic-row { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
+.wx-assistant-topic-row > div { flex: 1 1 8rem; min-width: 0; }
+.wx-assistant-topic-row > .button { min-height: 44px; max-width: 100%; white-space: normal; }
 .wx-assistant-list a { color: var(--accent); }
 .wx-assistant-list small { display: block; color: var(--muted); }
 .wx-assistant-list p { margin: 8px 0 0; color: var(--muted); }
