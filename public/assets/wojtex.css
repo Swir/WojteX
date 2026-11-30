@@ -333,6 +333,7 @@
 .wx-assistant-connection .wx-assistant-help { margin: 0; }
 .wx-assistant-briefing { border: 1px solid var(--line); border-radius: 10px; padding: 16px; margin: 16px 0; }
 .wx-assistant-briefing > .button { min-height: 44px; }
+.wx-assistant-briefing > h3 { overflow-wrap: anywhere; }
 .wx-assistant-metrics { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr)); gap: 12px; margin: 12px 0; }
 .wx-assistant-metrics > div { background: var(--input); border-radius: 8px; padding: 10px 12px; }
 .wx-assistant-metrics dt { color: var(--muted); font-size: 13px; }
