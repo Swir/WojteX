@@ -616,6 +616,8 @@
   "ui.assistant.search_topic": "Find a topic by title or link",
   "ui.assistant.title_or_link": "Topic title or link",
   "ui.assistant.link_unavailable": "The linked topic is unavailable in this view.",
+  "ui.assistant.include_linked_post": "The review will include the linked post.",
+  "ui.assistant.linked_post": "Post selected from the link",
   "ui.assistant.search_results": "Found :count.",
   "ui.assistant.search_empty": "No public topics match that title.",
   "ui.assistant.analyze": "Analyze discussion",

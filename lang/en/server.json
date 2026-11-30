@@ -21,6 +21,7 @@
   "server.assistant_answer_stale": "The topics changed while the assistant was answering. Ask your question again.",
   "server.assistant_category_unavailable": "Choose a public category available on the forum.",
   "server.assistant_review_stale": "The source posts changed during analysis. Review the topic again.",
+  "server.assistant_post_unavailable": "The linked post is unavailable in this discussion.",
   "server.registration_closed": "Registration is currently closed.",
   "server.invalid_credentials": "Incorrect email address or password.",
   "server.bookmarks_login": "Sign in to see your saved topics.",

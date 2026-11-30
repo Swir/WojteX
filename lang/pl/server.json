@@ -21,6 +21,7 @@
   "server.assistant_answer_stale": "Tematy zmieniły się podczas przygotowywania odpowiedzi. Zadaj pytanie ponownie.",
   "server.assistant_category_unavailable": "Wybierz dostępny publiczny dział forum.",
   "server.assistant_review_stale": "Wpisy źródłowe zmieniły się podczas analizy. Przeanalizuj temat ponownie.",
+  "server.assistant_post_unavailable": "Wskazany wpis jest niedostępny w tej dyskusji.",
   "server.registration_closed": "Rejestracja jest obecnie zamknięta.",
   "server.invalid_credentials": "Nieprawidłowy e-mail lub hasło.",
   "server.bookmarks_login": "Zaloguj się, aby zobaczyć zapisane tematy.",

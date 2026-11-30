@@ -156,24 +156,33 @@ final class ForumAssistantController extends Controller
     public function review(Request $request, ForumAssistant $assistant, int $id)
     {
         $actor = (int) $request->user()->id;
-        [$thread, $sample, $total, $model] = AdminAccess::whileAuthorized($actor, function () use ($assistant, $id): array {
+        [$thread, $sample, $total, $model, $focusedPost] = AdminAccess::whileAuthorized($actor, function () use ($assistant, $request, $id): array {
             $thread = $this->threadData($this->publicTopic($id));
+            $data = $request->validate(['post_id' => 'nullable|integer|min:1']);
+            $focusedPost = isset($data['post_id']) ? (int) $data['post_id'] : null;
             $model = $this->requiredModel($assistant);
 
             $posts = DB::table('posts')->where('thread_id', $id);
             $total = $posts->count();
             $first = (clone $posts)->orderBy('id')->first(['id', 'body']);
             abort_unless($first, 404, __('server.thread_unavailable'));
-            $latest = $posts->where('id', '>', $first->id)->orderByDesc('id')->limit(5)->get(['id', 'body']);
-            $sample = $latest->reverse()->prepend($first)->map(static fn ($post) => [
+            $latest = (clone $posts)->where('id', '>', $first->id)->orderByDesc('id')->limit(5)->get(['id', 'body']);
+            if ($focusedPost !== null && $focusedPost !== (int) $first->id && !$latest->contains('id', $focusedPost)) {
+                $linked = $posts->where('id', $focusedPost)->first(['id', 'body']);
+                abort_unless($linked, 404, __('server.assistant_post_unavailable'));
+                $latest->pop();
+                $latest->push($linked);
+            }
+            $sample = $latest->sortBy('id')->prepend($first)->map(static fn ($post) => [
                 'id' => (int) $post->id, 'excerpt' => mb_substr($post->body, 0, self::SAMPLE_CHARACTERS),
             ])->values();
 
-            return [$thread, $sample->all(), $total, $model];
+            return [$thread, $sample->all(), $total, $model, $focusedPost];
         });
 
+        $focusedPosition = $focusedPost === null ? null : array_search($focusedPost, array_column($sample, 'id'), true) + 1;
         $review = $this->runInference(
-            fn () => $assistant->review($model, $thread, array_column($sample, 'excerpt'), $total, app()->getLocale())
+            fn () => $assistant->review($model, $thread, array_column($sample, 'excerpt'), $total, app()->getLocale(), $focusedPosition)
         );
 
         $current = AdminAccess::whileAuthorized($actor, function () use ($id, $sample) {
@@ -195,6 +204,7 @@ final class ForumAssistantController extends Controller
         return response()->json([
             'thread' => $current, 'review' => $review, 'sampled_posts' => count($sample), 'total_posts' => $total,
             'sources' => $sample,
+            'focused_post_id' => $focusedPost,
         ])->header('Cache-Control', 'private, no-store');
     }
 
