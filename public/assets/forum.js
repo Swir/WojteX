@@ -1425,19 +1425,58 @@ function adminAssistant() {
         <div data-assistant-overview></div>`;
 }
 
-function assistantTopicList(title, topics, field, model) {
+function assistantTopicRow(topic, field, model) {
+    return `<li class="wx-assistant-topic-row" data-topic-id="${Number(topic.id)}">
+        <div>
+            <a href="#/thread/${Number(topic.id)}">${e(topic.title)}</a>
+            <small>${e(topic.category)} · ${e(relative(topic[field]))}</small>
+        </div>
+        ${model ? `<button type="button" class="button button-small button-ghost" data-action="assistant-topic-select"
+            data-id="${Number(topic.id)}" data-name="${e(topic.title)}"
+            aria-label="${tx('ui.assistant.choose_review_label', {name: topic.title})}">${tx('ui.assistant.choose_review')}</button>` : ''}
+    </li>`;
+}
+
+function assistantTopicList(title, topics, field, model, next = null) {
     return `<section class="wx-assistant-list">
         <h3>${tx(title)}</h3>
-        ${topics.length ? `<ul>${topics.map(topic => `<li class="wx-assistant-topic-row">
-            <div>
-                <a href="#/thread/${Number(topic.id)}">${e(topic.title)}</a>
-                <small>${e(topic.category)} · ${e(relative(topic[field]))}</small>
-            </div>
-            ${model ? `<button type="button" class="button button-small button-ghost" data-action="assistant-topic-select"
-                data-id="${Number(topic.id)}" data-name="${e(topic.title)}"
-                aria-label="${tx('ui.assistant.choose_review_label', {name: topic.title})}">${tx('ui.assistant.choose_review')}</button>` : ''}
-        </li>`).join('')}</ul>` : `<p>${tx('ui.assistant.empty')}</p>`}
+        ${topics.length ? `<ul>${topics.map(topic => assistantTopicRow(topic, field, model)).join('')}</ul>` : `<p>${tx('ui.assistant.empty')}</p>`}
+        ${next ? `<button type="button" class="button button-secondary wx-assistant-more" data-action="assistant-unanswered-more"
+            data-after-id="${Number(next.id)}" data-after-at="${e(next.created_at ?? '')}">${tx('ui.thread_search.more')}</button>
+            <p class="wx-assistant-help" data-assistant-unanswered-status role="status" tabindex="-1"></p>` : ''}
     </section>`;
+}
+
+async function loadMoreUnanswered(button) {
+    const section = button.closest('.wx-assistant-list');
+    const overview = button.closest('[data-assistant-overview]');
+    const list = $('ul', section);
+    const status = $('[data-assistant-unanswered-status]', section);
+    const query = new URLSearchParams({after_id: button.dataset.afterId});
+    if (button.dataset.afterAt) query.set('after_at', button.dataset.afterAt);
+    if (overview.dataset.assistantCategory) query.set('category_id', overview.dataset.assistantCategory);
+    status.textContent = tr('ui.common.loading_content');
+    try {
+        const {data, next} = await request('/api/admin/assistant/unanswered?' + query);
+        if (!button.isConnected) return;
+        const existing = new Set(Array.from(list.children, row => Number(row.dataset.topicId)));
+        const model = Boolean($('[data-form="assistant-review"]', overview));
+        const last = list.lastElementChild;
+        list.insertAdjacentHTML('beforeend', data.filter(topic => !existing.has(topic.id))
+            .map(topic => assistantTopicRow(topic, 'created_at', model)).join(''));
+        if (next) {
+            button.dataset.afterId = next.id;
+            button.dataset.afterAt = next.created_at ?? '';
+        }
+        button.hidden = !next;
+        const firstAdded = last?.nextElementSibling;
+        status.textContent = next ? '' : tr('ui.assistant.queue_end');
+        const focus = $('a', firstAdded || last) || status;
+        focus.focus();
+    } catch (error) {
+        status.textContent = '';
+        if (button.isConnected) throw error;
+    }
 }
 
 async function loadAdminAssistant(overview, focusCategory = false) {
@@ -1499,7 +1538,7 @@ async function loadAdminAssistant(overview, focusCategory = false) {
             <p class="wx-assistant-help" data-assistant-status role="status"></p>
             <section class="wx-assistant-review" data-assistant-result hidden></section>` : ''}
             <div class="wx-assistant-queues">
-                ${assistantTopicList('ui.assistant.unanswered', data.unanswered, 'created_at', data.model)}
+                ${assistantTopicList('ui.assistant.unanswered', data.unanswered, 'created_at', data.model, data.next_unanswered)}
                 ${assistantTopicList('ui.assistant.recent', data.recent, 'updated_at', data.model)}
             </div>`;
         const nextQuestion = $('textarea[name="question"]', overview);
@@ -3543,6 +3582,7 @@ case 'reports-review': {
 }
 case 'assistant-retry':await loadAdminAssistant(button.closest('[data-assistant-overview]'));break;
 case 'assistant-category-clear':await changeAssistantCategory(button.closest('[data-assistant-overview]'), '');break;
+case 'assistant-unanswered-more':await loadMoreUnanswered(button);break;
 case 'assistant-briefing':await generateAssistantBriefing(button);break;
 case 'assistant-copy-briefing':await copyAssistantBriefing(button);break;
 case 'assistant-copy-answer':await copyAssistantAnswer(button);break;

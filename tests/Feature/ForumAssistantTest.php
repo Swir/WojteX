@@ -465,6 +465,46 @@ class ForumAssistantTest extends TestCase
         Http::assertSentCount(3);
     }
 
+    public function test_unanswered_queue_pages_remain_scoped_and_continue_after_a_deleted_boundary(): void
+    {
+        $admin = User::factory()->create(['role' => 'admin']);
+        $public = $this->category('Support');
+        $other = $this->category('Other');
+        $private = $this->category('Private', true);
+        $date = '2026-10-24 12:00:00';
+        $ids = [];
+        foreach (range(0, 16) as $position) {
+            $id = $this->topic($admin, $public, 'Question '.$position);
+            DB::table('threads')->where('id', $id)->update(['created_at' => $position < 9 ? null : $date]);
+            $ids[] = $id;
+        }
+        $outside = $this->topic($admin, $other, 'Outside the selected category');
+        $hidden = $this->topic($admin, $private, 'Internal question');
+        DB::table('threads')->whereIn('id', [$outside, $hidden])->update(['created_at' => $date]);
+        Http::fake();
+
+        $url = self::OVERVIEW.'/unanswered';
+        $this->getJson($url.'?after_id='.$ids[7])->assertUnauthorized();
+        $this->actingAs($admin);
+        $first = $this->getJson(self::OVERVIEW.'?category_id='.$public)->assertOk()
+            ->assertJsonPath('next_unanswered', ['id' => $ids[7], 'created_at' => null])->json('unanswered');
+        $this->assertSame(array_slice($ids, 0, 8), array_column($first, 'id'));
+        $this->getJson($url.'?category_id='.$private.'&after_id='.$ids[7])->assertNotFound();
+        $this->getJson($url.'?after_id='.$ids[7].'&after_at=bad-date')->assertUnprocessable();
+        DB::table('threads')->where('id', $ids[7])->delete();
+        $second = $this->getJson($url.'?category_id='.$public.'&after_id='.$ids[7])->assertOk()
+            ->assertHeaderContains('Cache-Control', 'no-store')
+            ->assertJsonPath('next', ['id' => $ids[15], 'created_at' => $date])->json('data');
+        $this->assertSame(array_slice($ids, 8, 8), array_column($second, 'id'));
+
+        $this->postBody($admin, $ids[15], 'A reply arrived after loading this page.');
+        $third = $this->getJson($url.'?'.http_build_query([
+            'category_id' => $public, 'after_id' => $ids[15], 'after_at' => $date,
+        ]))->assertOk()->assertJsonPath('next', null)->json('data');
+        $this->assertSame([$ids[16]], array_column($third, 'id'));
+        Http::assertNothingSent();
+    }
+
     private function answerResponse(string $answer, array $ids): \GuzzleHttp\Promise\PromiseInterface
     {
         return Http::response(['done' => true, 'message' => ['content' => json_encode([

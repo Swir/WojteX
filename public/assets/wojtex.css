@@ -365,6 +365,7 @@
 .wx-assistant-topic-row { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
 .wx-assistant-topic-row > div { flex: 1 1 8rem; min-width: 0; }
 .wx-assistant-topic-row > .button { min-height: 44px; max-width: 100%; white-space: normal; }
+.wx-assistant-more { min-height: 44px; margin-top: 8px; }
 .wx-assistant-list a { color: var(--accent); }
 .wx-assistant-list small { display: block; color: var(--muted); }
 .wx-assistant-list p { margin: 8px 0 0; color: var(--muted); }

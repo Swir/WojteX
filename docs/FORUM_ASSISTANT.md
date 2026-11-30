@@ -4,6 +4,8 @@ Wejdź w **Administracja → Asystent AI**. Zakładka pokazuje publiczne tematy 
 
 Wybierz **Publiczny dział** i kliknij **Zastosuj filtr**, aby ograniczyć liczniki, kolejki, wyszukiwanie po tytule, raport i odpowiedzi AI do tego działu. Zestawienie obejmuje wątki należące bezpośrednio do wybranego działu. Przy zmianie filtra tekst pytania pozostaje w edytorze, więc możesz zadać je ponownie dla nowego działu. Kopiowany raport i odpowiedź zawierają nazwę wybranego działu.
 
+W kolejce tematów bez odpowiedzi użyj **Pokaż więcej**, aby dołączyć kolejne wątki w kolejności od najstarszego. Przycisk działa również wtedy, gdy model jest wyłączony.
+
 **Przegląd publicznego forum** porównuje liczbę nowych tematów i odpowiedzi z ostatnich siedmiu dni z poprzednimi siedmioma dniami. Pokazuje też bieżącą liczbę otwartych tematów bez odpowiedzi. Licznik odpowiedzi uwzględnia wszystkie wpisy po wpisie otwierającym wątek, także w starszych dyskusjach. Przycisk **Przygotuj raport AI** wysyła te liczby oraz identyfikatory, tytuły i daty założenia maksymalnie ośmiu najstarszych tematów z kolejki. Raport może wskazać do trzech tematów do sprawdzenia wraz z uzasadnieniem. Kliknij tytuł w raporcie, aby wybrać dyskusję do analizy.
 
 Przycisk **Kopiuj raport** kopiuje liczniki, podsumowanie i uzasadnienia wraz z bezpośrednimi linkami do dyskusji. Jeśli przeglądarka blokuje dostęp do schowka, WojteX zaznaczy tekst raportu do ręcznego skopiowania.
