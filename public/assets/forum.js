@@ -1220,6 +1220,7 @@ function mailboxSearchForm(term, partner, conversation) {
         </label>`}
         <div class="wx-feed-filter-actions">
             <button type="submit" class="button button-secondary">${icon('search')}${tx('ui.messages.search_submit')}</button>
+            ${conversation && term ? `<button type="button" class="button button-ghost" data-action="clear-conversation-phrase">${tx('ui.messages.clear_phrase')}</button>` : ''}
             ${term || partner || conversation ? `<button type="button" class="button button-ghost" data-action="clear-mailbox-search">${tx(conversation ? 'ui.messages.close_conversation' : 'ui.messages.search_clear')}</button>` : ''}
         </div>
     </form>`;
@@ -3439,6 +3440,9 @@ case 'mailbox-conversation': {
     break;
 }
 case 'clear-mailbox-search':await updateMailboxSearch(mailboxSearch?.conversation?.returnTo);break;
+case 'clear-conversation-phrase':
+    if (mailboxSearch?.conversation) await updateMailboxSearch({conversation: mailboxSearch.conversation});
+    break;
 case 'message-read':
     await request(`/api/messages/${id}/read`, {method: 'PATCH'});
     if (button.isConnected) {
