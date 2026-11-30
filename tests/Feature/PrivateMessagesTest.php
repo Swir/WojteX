@@ -201,6 +201,13 @@ class PrivateMessagesTest extends TestCase
         $exact = $this->postJson($url, ['participant_id' => $partner->id])->assertOk()
             ->assertHeaderContains('Cache-Control', 'no-store');
         $this->assertSame([$newestUnread, $sent, $unread, $read], array_column($exact->json('data'), 'id'));
+        foreach (['received' => [$newestUnread, $unread, $read], 'unread' => [$newestUnread, $unread], 'sent' => [$sent]] as $folder => $expected) {
+            $page = $this->postJson($url, ['participant_id' => $partner->id, 'folder' => $folder])->assertOk()
+                ->assertJsonPath('unread', 2)->assertJsonPath('conversation_unread_through_id', $newestUnread);
+            $this->assertSame($expected, array_column($page->json('data'), 'id'));
+        }
+        $this->postJson($url, ['participant_id' => $partner->id, 'partner' => 'PartnerXY One'])
+            ->assertOk()->assertJsonCount(0, 'data')->assertJsonPath('conversation_unread_through_id', $newestUnread);
         $this->postJson($url, ['participant_id' => $duplicate->id])->assertOk()
             ->assertJsonCount(1, 'data')->assertJsonPath('data.0.id', $sameName);
         $this->postJson($url, ['participant_id' => $partner->id, 'folder' => 'received', 'q' => '100% today'])
