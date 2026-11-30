@@ -2619,7 +2619,7 @@ async function loadThreadAttachments(form, {term, kind, sort}, cursor = null) {
             ${file.previewable ? `<details data-thread-attachment-preview="${Number(file.id)}">
                 <summary>${tx('ui.attachment.preview')}</summary>
                 <div class="wx-attachment-preview">
-                    ${attachmentPreviewImage(file.name)}
+                    ${attachmentPreviewImage(file.name, true)}
                 </div>
             </details>` : ''}
         </li>`).join(''));
@@ -2816,8 +2816,7 @@ function renderPostAttachmentQueue(picker, statusMessage = '') {
         ${!uploading && !invalid && imageMime ? `<details class="wx-queued-image" data-queued-image="${key}">
             <summary aria-label="${tx('ui.attachment.preview_label', {name: file.name})}">${tx('ui.attachment.preview')}</summary>
             <div class="wx-attachment-preview">
-                <p data-image-status role="status"></p>
-                <img alt="${e(file.name)}" hidden>
+                ${attachmentPreviewImage(file.name)}
             </div>
         </details>` : ''}
     </li>`).join('');
@@ -2860,6 +2859,7 @@ async function loadQueuedImagePreview(details) {
     details.dataset.loaded = '1';
     const status = $('[data-image-status]', details);
     const image = $('img', details);
+    const dimensions = $('[data-image-dimensions]', details);
     status.textContent = tr('ui.attachment.image_loading');
     try {
         const data = await new Promise((resolve, reject) => {
@@ -2871,8 +2871,7 @@ async function loadQueuedImagePreview(details) {
         if (!details.isConnected) return;
         image.src = data;
         await image.decode();
-        image.hidden = false;
-        status.textContent = '';
+        revealAttachmentImage(image, status, dimensions);
     } catch (_) {
         image.removeAttribute('src');
         status.textContent = tr('ui.attachment.queued_image_failed');
@@ -3085,7 +3084,7 @@ function previewAttachment(button) {
             current: count(current + 1), total: count(images.length), name,
         });
         download.href = `/attachments/${id}`;
-        stage.innerHTML = attachmentPreviewImage(name);
+        stage.innerHTML = attachmentPreviewImage(name, true);
         loadAttachmentPreview(stage, id);
         if (focusPreview) $('[data-image-status]', stage).focus({preventScroll: true});
     }
@@ -3098,16 +3097,28 @@ function previewAttachment(button) {
     showImage();
 }
 
-function attachmentPreviewImage(name) {
-    return `<p data-image-status role="status" tabindex="-1"></p>
-        <img alt="${e(name)}" tabindex="-1" hidden>
-        <button type="button" class="button button-secondary" data-image-retry hidden>${tx('ui.common.retry')}</button>`;
+function attachmentPreviewImage(name, retryable = false) {
+    const focusable = retryable ? ' tabindex="-1"' : '';
+    return `<p data-image-status role="status"${focusable}></p>
+        <img alt="${e(name)}"${focusable} hidden>
+        <small data-image-dimensions></small>
+        ${retryable ? `<button type="button" class="button button-secondary" data-image-retry hidden>${tx('ui.common.retry')}</button>` : ''}`;
+}
+
+function revealAttachmentImage(image, status, dimensions) {
+    dimensions.textContent = tr('ui.attachment.image_dimensions', {
+        width: count(image.naturalWidth), height: count(image.naturalHeight),
+    });
+    image.hidden = false;
+    if (document.activeElement === status) image.focus({preventScroll: true});
+    status.textContent = '';
 }
 
 function loadAttachmentPreview(preview, id) {
     const img = $('img', preview);
     if (img.hasAttribute('src')) return;
     const status = $('[data-image-status]', preview);
+    const dimensions = $('[data-image-dimensions]', preview);
     const retry = $('[data-image-retry]', preview);
     const url = `/attachments/${id}/preview`;
     const load = (source) => {
@@ -3116,11 +3127,7 @@ function loadAttachmentPreview(preview, id) {
         retry.hidden = true;
         img.src = source;
     };
-    img.addEventListener('load', () => {
-        img.hidden = false;
-        if (document.activeElement === status) img.focus({preventScroll: true});
-        status.textContent = '';
-    });
+    img.addEventListener('load', () => revealAttachmentImage(img, status, dimensions));
     img.addEventListener('error', () => {
         status.textContent = tr('ui.attachment.image_failed');
         retry.hidden = false;

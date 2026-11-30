@@ -494,6 +494,7 @@
   "ui.attachment.previous_image": "Poprzedni obraz",
   "ui.attachment.next_image": "Następny obraz",
   "ui.attachment.image_position": "Obraz :current z :total · :name",
+  "ui.attachment.image_dimensions": ":width × :height px",
   "ui.attachment.copy_link_label": "Kopiuj link do pliku :name",
   "ui.attachment.link_copied": "Link do załącznika skopiowany.",
   "ui.attachment.link_address": "Adres załącznika",
