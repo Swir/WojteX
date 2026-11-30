@@ -99,13 +99,20 @@ final class ForumAssistantController extends Controller
 
     public function searchTopics(Request $request)
     {
-        $data = $request->validate(['q' => 'required|string|min:2|max:150', 'category_id' => self::CATEGORY_RULE]);
+        $data = $request->validate([
+            'q' => 'required_without:topic_id|nullable|string|min:2|max:150',
+            'topic_id' => 'nullable|integer|min:1|prohibits:q',
+            'category_id' => self::CATEGORY_RULE,
+        ]);
         $categoryId = isset($data['category_id']) ? (int) $data['category_id'] : null;
-        $topics = ThreadSearchQuery::applyTitle($this->publicTopics($categoryId), $data['q'])
-            ->orderByDesc('t.updated_at')->orderByDesc('t.id')->limit(12)
+        $topics = $this->publicTopics($categoryId);
+        if (isset($data['topic_id'])) $topics->where('t.id', $data['topic_id']);
+        else ThreadSearchQuery::applyTitle($topics, $data['q']);
+
+        $matches = $topics->orderByDesc('t.updated_at')->orderByDesc('t.id')->limit(12)
             ->select('t.id', 't.title', 'category.name as category')->get();
 
-        return response()->json(['data' => $topics->map(static fn ($topic) => [
+        return response()->json(['data' => $matches->map(static fn ($topic) => [
             'id' => (int) $topic->id, 'title' => $topic->title, 'category' => $topic->category,
         ])])->header('Cache-Control', 'private, no-store');
     }

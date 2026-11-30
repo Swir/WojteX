@@ -193,7 +193,7 @@ class ForumAssistantTest extends TestCase
         $other = $this->topic($admin, $public, 'Unrelated progress 100AAstable');
         $this->postBody($admin, $other, 'Only the post body contains 100%_stable.');
         $private = $this->category('Internal', true);
-        $this->topic($admin, $this->category('Internal results', false, $private), 'Internal 100%_stable');
+        $hidden = $this->topic($admin, $this->category('Internal results', false, $private), 'Internal 100%_stable');
         DB::table('threads')->where('id', $older)->update(['updated_at' => now()->subYears(5)]);
         $this->postBody($admin, $older, 'An old reply.');
         for ($index = 1; $index <= 8; $index++) $this->topic($admin, $public, 'Recent public topic '.$index);
@@ -208,6 +208,13 @@ class ForumAssistantTest extends TestCase
             ['id' => $older, 'title' => 'Archive progress 100%_stable', 'category' => 'Help'],
         ]]);
         $this->getJson(self::OVERVIEW.'/topics?q=a')->assertUnprocessable();
+        $lookup = self::OVERVIEW.'/topics?topic_id=';
+        $this->getJson($lookup.$older)->assertOk()->assertExactJson(['data' => [
+            ['id' => $older, 'title' => 'Archive progress 100%_stable', 'category' => 'Help'],
+        ]]);
+        $this->getJson($lookup.$hidden)->assertOk()->assertExactJson(['data' => []]);
+        $this->getJson($lookup.'0')->assertUnprocessable()->assertJsonValidationErrors('topic_id');
+        $this->getJson($lookup.$older.'&q=Archive')->assertUnprocessable()->assertJsonValidationErrors('topic_id');
         Http::assertNothingSent();
     }
 
@@ -451,6 +458,7 @@ class ForumAssistantTest extends TestCase
             ->assertJsonCount(1, 'unanswered')->assertJsonPath('unanswered.0.id', $topic);
         $this->getJson(self::OVERVIEW.'/topics?q=question&category_id='.$help)->assertOk()
             ->assertJsonCount(1, 'data')->assertJsonPath('data.0.id', $topic);
+        $this->getJson(self::OVERVIEW.'/topics?topic_id='.$elsewhere.'&category_id='.$help)->assertOk()->assertExactJson(['data' => []]);
         $this->getJson(self::OVERVIEW.'?category_id='.$hidden)->assertNotFound()->assertDontSee('Private child');
         $this->getJson(self::OVERVIEW.'/topics?q=question&category_id='.$hidden)->assertNotFound();
         $this->postJson(self::OVERVIEW.'/briefing', ['category_id' => $hidden])->assertNotFound();

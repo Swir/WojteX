@@ -1539,8 +1539,8 @@ async function loadAdminAssistant(overview, focusCategory = false) {
             ${data.model && topics.size ? `<details class="wx-assistant-topic-search">
                 <summary>${tx('ui.assistant.search_topic')}</summary>
                 <form data-form="assistant-topic-search" class="wx-assistant-form">
-                    <label class="field"><span>${tx('ui.compose.topic_title')}</span>
-                        <input type="search" name="q" minlength="2" maxlength="150" required autocomplete="off">
+                    <label class="field"><span>${tx('ui.assistant.title_or_link')}</span>
+                        <input type="search" name="q" minlength="2" maxlength="2048" required autocomplete="off">
                     </label>
                     <button type="submit" class="button button-secondary">${icon('search')}${tx('ui.thread_search.submit')}</button>
                     <div class="form-error" role="alert"></div>
@@ -1777,6 +1777,18 @@ async function checkAssistantModel(button) {
     }
 }
 
+function assistantTopicIdFromLink(text) {
+    try {
+        const url = new URL(text, location.href);
+        if (url.origin !== location.origin || url.pathname !== location.pathname) return null;
+        const match = /^#\/?thread\/([1-9]\d*)(?:\?.*)?$/.exec(url.hash);
+        const id = Number(match?.[1]);
+        return Number.isSafeInteger(id) && id > 0 ? id : null;
+    } catch (_) {
+        return null;
+    }
+}
+
 async function searchAssistantTopics(form, term) {
     if (Array.from(term).length < 2) throw new Error(tr('ui.thread_search.minimum'));
     const panel = form.closest('.wx-assistant-topic-search');
@@ -1784,7 +1796,8 @@ async function searchAssistantTopics(form, term) {
     const rows = $('[data-assistant-topic-search-results]', panel);
     rows.replaceChildren();
     status.textContent = tr('ui.quick_search.loading');
-    const query = new URLSearchParams({q: term});
+    const topicId = assistantTopicIdFromLink(term);
+    const query = new URLSearchParams(topicId === null ? {q: term} : {topic_id: String(topicId)});
     const category = form.closest('[data-assistant-overview]').dataset.assistantCategory;
     if (category) query.set('category_id', category);
     try {
@@ -1796,7 +1809,7 @@ async function searchAssistantTopics(form, term) {
             </button>
         </li>`).join('');
         status.textContent = data.length ? tr('ui.assistant.search_results', {count: counted(data.length, 'topics')})
-            : tr('ui.assistant.search_empty');
+            : tr(topicId === null ? 'ui.assistant.search_empty' : 'ui.assistant.link_unavailable');
     } catch (error) {
         status.textContent = '';
         if (form.isConnected) throw error;
