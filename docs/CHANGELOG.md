@@ -20,6 +20,7 @@
 - Clear a private conversation’s text filter while keeping the participant and current folder.
 - Browse images attached to one post using the preview buttons or the left and right arrow keys.
 - Retry an image that failed to load from its preview in a post or the discussion’s attachment list.
+- Show image dimensions in published attachment previews and in the local preview before upload.
 
 - Find sent and received private messages by the other participant's name, with an optional text search.
 - Return to the last available moderation page when reviewing the final report on a page.
