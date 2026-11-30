@@ -409,6 +409,59 @@ class ForumAssistantTest extends TestCase
         Http::assertSentCount(5);
     }
 
+    public function test_category_filter_scopes_assistant_data_and_rejects_private_categories(): void
+    {
+        $admin = User::factory()->create(['role' => 'admin']);
+        $help = $this->category('Help');
+        $subforum = $this->category('Guides', false, $help);
+        $private = $this->category('Private', true);
+        $hidden = $this->category('Private child', false, $private);
+        $topic = $this->topic($admin, $help, 'Help question');
+        $elsewhere = $this->topic($admin, $subforum, 'Guide question');
+        $this->postBody($admin, $elsewhere, 'An answer in another category.');
+        $this->topic($admin, $hidden, 'Confidential question');
+        $metrics = [
+            'new_topics_7d' => 1, 'new_topics_previous_7d' => 0,
+            'replies_7d' => 0, 'replies_previous_7d' => 0, 'open_unanswered' => 1,
+        ];
+        $attempt = 0;
+        Http::fake([self::MODEL_URL => function (ModelRequest $request) use ($help, $topic, $metrics, &$attempt) {
+            $context = json_decode($request->data()['messages'][1]['content'], true, 512, JSON_THROW_ON_ERROR);
+            $this->assertSame('Help', $context['category']);
+            $this->assertSame($metrics, $context['metrics']);
+            $this->assertSame([$topic], array_column($context['oldest_unanswered_topics'], 'id'));
+            if (++$attempt === 3) DB::table('categories')->where('id', $help)->update(['is_private' => true]);
+            if (isset($context['question'])) {
+                $this->assertSame([$topic], array_column($context['recently_active_topics'], 'id'));
+                return $this->answerResponse('One topic needs a reply.', [$topic]);
+            }
+            return $this->briefingResponse([['topic_id' => $topic, 'reason' => 'Needs a reply.']]);
+        }]);
+
+        $this->actingAs($admin);
+        $this->getJson(self::OVERVIEW.'?category_id='.$help.'&topic='.$elsewhere)->assertOk()
+            ->assertJsonPath('categories', [
+                ['id' => $help, 'name' => 'Help', 'parent_id' => null],
+                ['id' => $subforum, 'name' => 'Guides', 'parent_id' => $help],
+            ])->assertJsonPath('metrics', $metrics)->assertJsonPath('selected', null)
+            ->assertJsonCount(1, 'recent')->assertJsonPath('recent.0.id', $topic)
+            ->assertJsonCount(1, 'unanswered')->assertJsonPath('unanswered.0.id', $topic);
+        $this->getJson(self::OVERVIEW.'/topics?q=question&category_id='.$help)->assertOk()
+            ->assertJsonCount(1, 'data')->assertJsonPath('data.0.id', $topic);
+        $this->getJson(self::OVERVIEW.'?category_id='.$hidden)->assertNotFound()->assertDontSee('Private child');
+        $this->getJson(self::OVERVIEW.'/topics?q=question&category_id='.$hidden)->assertNotFound();
+        $this->postJson(self::OVERVIEW.'/briefing', ['category_id' => $hidden])->assertNotFound();
+        $this->postJson(self::OVERVIEW.'/ask', ['question' => 'Is anyone waiting?', 'category_id' => $hidden])->assertNotFound();
+        Http::assertNothingSent();
+
+        $this->postJson(self::OVERVIEW.'/briefing', ['category_id' => $help])->assertOk()
+            ->assertJsonPath('metrics', $metrics)->assertJsonPath('briefing.priorities.0.topic_id', $topic);
+        $question = ['question' => 'Is anyone waiting?', 'category_id' => $help];
+        $this->postJson(self::OVERVIEW.'/ask', $question)->assertOk()->assertJsonPath('sources.0.id', $topic);
+        $this->postJson(self::OVERVIEW.'/ask', $question)->assertNotFound()->assertJsonMissingPath('answer');
+        Http::assertSentCount(3);
+    }
+
     private function answerResponse(string $answer, array $ids): \GuzzleHttp\Promise\PromiseInterface
     {
         return Http::response(['done' => true, 'message' => ['content' => json_encode([

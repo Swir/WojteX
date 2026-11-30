@@ -1351,7 +1351,7 @@ async function renderAdmin(token) {
     const data = await request('/api/admin');
     if (token !== state.viewToken) return;
     state.admin = data;
-    if (state.route.query.has('assistant_topic')) state.adminTab = 'assistant';
+    if (state.route.query.has('assistant_topic') || state.route.query.has('assistant_category')) state.adminTab = 'assistant';
     if (state.adminTab === 'languages') await refreshLanguages();
     if (state.adminTab === 'groups') await refreshGroups();
     if (state.adminTab === 'message-reports') await refreshReports();
@@ -1438,13 +1438,22 @@ function assistantTopicList(title, topics, field) {
     </section>`;
 }
 
-async function loadAdminAssistant(overview) {
+async function loadAdminAssistant(overview, focusCategory = false) {
     overview.innerHTML = `<p role="status">${tx('ui.common.loading_content')}</p>`;
     const candidate = Number(state.route.query.get('assistant_topic'));
     const topicId = Number.isSafeInteger(candidate) && candidate > 0 ? candidate : null;
+    const categoryCandidate = Number(state.route.query.get('assistant_category'));
+    const categoryId = Number.isSafeInteger(categoryCandidate) && categoryCandidate > 0 ? categoryCandidate : null;
+    const query = new URLSearchParams();
+    if (topicId) query.set('topic', String(topicId));
+    if (categoryId) query.set('category_id', String(categoryId));
     try {
-        const data = await request('/api/admin/assistant' + (topicId ? '?topic=' + topicId : ''));
+        const data = await request('/api/admin/assistant' + (query.size ? '?' + query : ''));
         if (!overview.isConnected) return;
+        const categories = new Map(data.categories.map(category => [category.id, category]));
+        const activeCategory = categories.get(categoryId);
+        overview.dataset.assistantCategory = categoryId ?? '';
+        overview.dataset.assistantCategoryName = categoryPath(activeCategory, categories).map(category => category.name).join(' / ');
         const topics = new Map([...data.unanswered, ...data.recent].map(topic => [topic.id, topic]));
         if (data.selected) topics.set(data.selected.id, data.selected);
         overview.innerHTML = `
@@ -1453,7 +1462,15 @@ async function loadAdminAssistant(overview) {
                 <button class="button button-secondary" type="button" data-action="assistant-model-check">${tx('ui.assistant.check')}</button>
                 <p class="wx-assistant-help" data-assistant-model-status role="status"></p>
             </div>` : ''}
-            ${assistantBriefing(data.metrics, data.model)}
+            ${categories.size ? `<form class="wx-assistant-form" data-form="assistant-category">
+                <label class="field"><span>${tx('ui.assistant.category')}</span>
+                    <select id="assistant-category" name="category_id">
+                        ${feedCategoryOptions(data.categories, categoryId)}
+                    </select>
+                </label>
+                <button type="submit" class="button button-secondary">${tx('ui.assistant.apply_category')}</button>
+            </form>` : ''}
+            ${assistantBriefing(data.metrics, data.model, overview.dataset.assistantCategoryName)}
             ${data.model ? assistantQuestions() : ''}
             ${topicId && !data.selected ? `<p class="wx-assistant-help" role="status">${tx('ui.assistant.public_only')}</p>` : ''}
             ${data.model && topics.size ? `<details class="wx-assistant-topic-search">
@@ -1481,15 +1498,26 @@ async function loadAdminAssistant(overview) {
                 ${assistantTopicList('ui.assistant.unanswered', data.unanswered, 'created_at')}
                 ${assistantTopicList('ui.assistant.recent', data.recent, 'updated_at')}
             </div>`;
+        if (focusCategory) $('#assistant-category', overview)?.focus({preventScroll: true});
     } catch (error) {
         if (overview.isConnected) overview.innerHTML = `<p role="alert">${e(error.message)}</p>
-            <button class="button button-secondary" type="button" data-action="assistant-retry">${tx('ui.common.retry')}</button>`;
+            <button class="button button-secondary" type="button" data-action="assistant-retry">${tx('ui.common.retry')}</button>
+            ${categoryId ? `<button class="button button-ghost" type="button" data-action="assistant-category-clear">${tx('ui.follow.all_categories')}</button>` : ''}`;
     }
 }
 
-function assistantBriefing(metrics, model) {
+function changeAssistantCategory(overview, category) {
+    const {query} = state.route;
+    query.delete('assistant_topic');
+    if (category) query.set('assistant_category', category);
+    else query.delete('assistant_category');
+    history.replaceState(null, '', '#/admin' + (query.size ? '?' + query : ''));
+    return loadAdminAssistant(overview, true);
+}
+
+function assistantBriefing(metrics, model, categoryName) {
     return `<section class="wx-assistant-briefing" aria-labelledby="assistant-briefing-title">
-        <h3 id="assistant-briefing-title">${tx('ui.assistant.briefing')}</h3>
+        <h3 id="assistant-briefing-title">${categoryName ? tx('ui.assistant.category_scope', {name: categoryName}) : tx('ui.assistant.briefing')}</h3>
         <dl class="wx-assistant-metrics">
             ${Object.entries(assistantMetricLabels).map(([key, label]) =>
                 `<div><dt>${tx(label)}</dt><dd data-assistant-metric="${key}">${e(count(metrics[key]))}</dd></div>`
@@ -1518,6 +1546,7 @@ function assistantQuestions() {
 }
 
 async function askAssistant(form, question) {
+    const {assistantCategory, assistantCategoryName} = form.closest('[data-assistant-overview]').dataset;
     const panel = form.closest('.wx-assistant-briefing');
     const status = $('[data-assistant-question-status]', panel);
     const result = $('[data-assistant-answer]', panel);
@@ -1525,7 +1554,9 @@ async function askAssistant(form, question) {
     form.elements.question.readOnly = true;
     status.textContent = tr('ui.assistant.answering');
     try {
-        const {answer, sources} = await request('/api/admin/assistant/ask', {method: 'POST', body: {question}});
+        const {answer, sources} = await request('/api/admin/assistant/ask', {
+            method: 'POST', body: {question, category_id: Number(assistantCategory) || null},
+        });
         if (!form.isConnected) return;
         result.innerHTML = `<h3 tabindex="-1">${e(question)}</h3>
             <p class="wx-assistant-text">${e(answer)}</p>
@@ -1535,7 +1566,7 @@ async function askAssistant(form, question) {
                     <a class="button button-ghost" href="#/thread/${Number(topic.id)}">${tx('ui.assistant.open_topic')}${icon('arrow-up-right')}</a>
                 </li>`).join('')}</ul>` : ''}
             <button type="button" class="button button-secondary" data-action="assistant-copy-answer">${tx('ui.assistant.copy_answer')}</button>`;
-        assistantAnswers.set(result, {question, answer, sources});
+        assistantAnswers.set(result, {question, answer, sources, category: assistantCategoryName});
         result.hidden = false;
         $('h3', result).focus();
     } catch (error) {
@@ -1547,13 +1578,16 @@ async function askAssistant(form, question) {
 }
 
 async function generateAssistantBriefing(button) {
+    const {assistantCategory, assistantCategoryName} = button.closest('[data-assistant-overview]').dataset;
     const panel = button.closest('.wx-assistant-briefing');
     const status = $('[data-assistant-briefing-status]', panel);
     const result = $('[data-assistant-briefing-result]', panel);
     status.textContent = tr('ui.assistant.generating_briefing');
     result.hidden = true;
     try {
-        const {metrics, briefing} = await request('/api/admin/assistant/briefing', {method: 'POST'});
+        const {metrics, briefing} = await request('/api/admin/assistant/briefing', {
+            method: 'POST', body: {category_id: Number(assistantCategory) || null},
+        });
         if (!button.isConnected) return;
         $$('[data-assistant-metric]', panel).forEach(metric => {
             metric.textContent = count(metrics[metric.dataset.assistantMetric]);
@@ -1566,7 +1600,7 @@ async function generateAssistantBriefing(button) {
                     <p class="wx-assistant-text">${e(priority.reason)}</p>
                 </li>`).join('')}</ol>` : ''}
             <button type="button" class="button button-secondary" data-action="assistant-copy-briefing">${tx('ui.assistant.copy_briefing')}</button>`;
-        assistantBriefings.set(result, {metrics, briefing});
+        assistantBriefings.set(result, {metrics, briefing, category: assistantCategoryName});
         result.hidden = false;
         $('h4', result).focus();
     } catch (error) {
@@ -1580,8 +1614,9 @@ async function copyAssistantAnswer(button) {
     const result = button.closest('[data-assistant-answer]');
     const data = assistantAnswers.get(result);
     if (!data) return;
-    const {question, answer, sources} = data;
+    const {question, answer, sources, category} = data;
     const sections = [question, answer];
+    if (category) sections.unshift(tr('ui.assistant.category_scope', {name: category}));
     if (sources.length) {
         const topics = sources.map((topic, index) =>
             `${count(index + 1)}. ${topic.title}\n${assistantTopicUrl(topic.id)}`
@@ -1601,12 +1636,13 @@ async function copyAssistantBriefing(button) {
     const result = button.closest('[data-assistant-briefing-result]');
     const data = assistantBriefings.get(result);
     if (!data) return;
-    const {metrics, briefing} = data;
+    const {metrics, briefing, category} = data;
     const sections = [
         tr('ui.assistant.briefing'),
         Object.entries(assistantMetricLabels).map(([key, label]) => `${tr(label)} · ${count(metrics[key])}`).join('\n'),
         tr('ui.assistant.briefing_summary') + '\n' + briefing.summary,
     ];
+    if (category) sections.splice(1, 0, tr('ui.assistant.category_scope', {name: category}));
     if (briefing.priorities.length) {
         const priorities = briefing.priorities.map((priority, index) =>
             `${count(index + 1)}. ${priority.title}\n${priority.reason}\n${assistantTopicUrl(priority.topic_id)}`
@@ -1656,8 +1692,11 @@ async function searchAssistantTopics(form, term) {
     const rows = $('[data-assistant-topic-search-results]', panel);
     rows.replaceChildren();
     status.textContent = tr('ui.quick_search.loading');
+    const query = new URLSearchParams({q: term});
+    const category = form.closest('[data-assistant-overview]').dataset.assistantCategory;
+    if (category) query.set('category_id', category);
     try {
-        const {data} = await request('/api/admin/assistant/topics?' + new URLSearchParams({q: term}));
+        const {data} = await request('/api/admin/assistant/topics?' + query);
         if (!form.isConnected) return;
         rows.innerHTML = data.map(topic => `<li>
             <button type="button" class="wx-search-result wx-assistant-topic-choice" data-action="assistant-topic-select" data-id="${Number(topic.id)}">
@@ -3464,6 +3503,7 @@ case 'reports-review': {
     break;
 }
 case 'assistant-retry':await loadAdminAssistant(button.closest('[data-assistant-overview]'));break;
+case 'assistant-category-clear':await changeAssistantCategory(button.closest('[data-assistant-overview]'), '');break;
 case 'assistant-briefing':await generateAssistantBriefing(button);break;
 case 'assistant-copy-briefing':await copyAssistantBriefing(button);break;
 case 'assistant-copy-answer':await copyAssistantAnswer(button);break;
@@ -3484,9 +3524,11 @@ case 'assistant-copy': {
 case 'admin-tab': {
     const tab = button.dataset.tab;
     state.adminTab = tab;
-    if (state.adminTab !== 'assistant' && state.route?.query.has('assistant_topic')) {
-        state.route.query.delete('assistant_topic');
-        history.replaceState(null, '', '#/admin' + (state.route.query.size ? '?' + state.route.query : ''));
+    const query = state.route.query;
+    if (state.adminTab !== 'assistant' && (query.has('assistant_topic') || query.has('assistant_category'))) {
+        query.delete('assistant_topic');
+        query.delete('assistant_category');
+        history.replaceState(null, '', '#/admin' + (query.size ? '?' + query : ''));
     }
     renderAdminView();
     if (state.adminTab === 'assistant') break;
@@ -3531,6 +3573,9 @@ case 'category-visibility': {
 document.addEventListener('click',async event=>{const button=event.target.closest('[data-action]');if(!button||button.disabled)return;if(button.tagName!=='A')event.preventDefault();if(button.dataset.busy==='1')return;const immediate=['toggle-menu','close-menu','appearance','reset-appearance','login','register','account','change-password','close-dialog','close-on-nav','new-topic','discard-draft','overwrite-draft','quick-search','thread-post-search','thread-post-search-result','thread-attachments','thread-attachment-post','sort','page','post-jump','quote','edit-post','attach-post','preview-attachment','remove-post-attachment','delete-post','delete-thread','delete-shout','format','editor-preview','copy-code','wrap-code','message-reply','mailbox-conversation','admin-tab','ban-user','group-delete','new-category','edit-category','category-visibility'];const busy=!immediate.includes(button.dataset.action);try{if(busy){button.dataset.busy='1';button.setAttribute('aria-busy','true');button.disabled=true;}await handleAction(button,event);}catch(err){toast(err.message,true);if(err.status===401){state.user=null;setUnreadMessages(0,-Infinity);authModal('login');}}finally{if(busy){button.dataset.busy='0';button.removeAttribute('aria-busy');button.disabled=false;}}});
 
 async function submitForm(form){const type=form.dataset.form;const values=Object.fromEntries(new FormData(form).entries());switch(type){
+case 'assistant-category':
+    await changeAssistantCategory(form.closest('[data-assistant-overview]'), values.category_id);
+    break;
 case 'assistant-question':
     await askAssistant(form, values.question.trim());
     break;

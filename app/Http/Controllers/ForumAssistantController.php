@@ -15,16 +15,25 @@ use Illuminate\Support\Facades\DB;
 final class ForumAssistantController extends Controller
 {
     private const SAMPLE_CHARACTERS = 720;
+    private const CATEGORY_RULE = 'nullable|integer|min:1';
 
     public function index(Request $request, ForumAssistant $assistant)
     {
-        $data = $request->validate(['topic' => 'nullable|integer|min:1']);
-        $topics = $this->publicTopics();
+        $data = $request->validate(['topic' => 'nullable|integer|min:1', 'category_id' => self::CATEGORY_RULE]);
+        $categoryId = isset($data['category_id']) ? (int) $data['category_id'] : null;
+        $publicIds = ForumService::visibleCategoryIds(null);
+        $topics = $this->publicTopics($categoryId, $publicIds);
         $snapshot = $this->snapshot($topics);
         $selected = isset($data['topic']) ? (clone $topics)->where('t.id', $data['topic'])->first() : null;
+        $categories = DB::table('categories')->whereIn('id', $publicIds)->orderBy('sort_order')->orderBy('id')
+            ->get(['id', 'name', 'parent_id'])->map(static fn ($category) => [
+                'id' => (int) $category->id, 'name' => $category->name,
+                'parent_id' => $category->parent_id === null ? null : (int) $category->parent_id,
+            ]);
 
         return response()->json([
             'model' => $assistant->model(),
+            'categories' => $categories,
             'metrics' => $snapshot['metrics'],
             'unanswered' => $snapshot['unanswered'],
             'recent' => $this->recentTopics($topics),
@@ -35,16 +44,21 @@ final class ForumAssistantController extends Controller
     public function briefing(Request $request, ForumAssistant $assistant)
     {
         $actor = (int) $request->user()->id;
-        [$model, $snapshot] = AdminAccess::whileAuthorized($actor, fn (): array => [
-            $this->requiredModel($assistant), $this->snapshot($this->publicTopics()),
-        ]);
+        [$model, $categoryId, $category, $snapshot] = AdminAccess::whileAuthorized($actor, function () use ($request, $assistant): array {
+            $data = $request->validate(['category_id' => self::CATEGORY_RULE]);
+            $categoryId = isset($data['category_id']) ? (int) $data['category_id'] : null;
+            $topics = $this->publicTopics($categoryId);
+
+            return [$this->requiredModel($assistant), $categoryId, $this->categoryName($categoryId), $this->snapshot($topics)];
+        });
         $topics = array_column($snapshot['unanswered'], null, 'id');
         $briefing = $this->runInference(fn () => $assistant->briefing(
-            $model, $snapshot['metrics'], $snapshot['unanswered'], app()->getLocale()
+            $model, $snapshot['metrics'], $snapshot['unanswered'], app()->getLocale(), $category
         ));
 
-        return AdminAccess::whileAuthorized($actor, function () use ($topics, $snapshot, $briefing) {
-            if ($topics && $this->unansweredTopics($this->publicTopics())->whereIn('t.id', array_keys($topics))->count() !== count($topics)) {
+        return AdminAccess::whileAuthorized($actor, function () use ($categoryId, $topics, $snapshot, $briefing) {
+            $current = $this->publicTopics($categoryId);
+            if ($topics && $this->unansweredTopics($current)->whereIn('t.id', array_keys($topics))->count() !== count($topics)) {
                 abort(response()->json(['message' => __('server.assistant_briefing_stale')], 409));
             }
 
@@ -62,8 +76,9 @@ final class ForumAssistantController extends Controller
 
     public function searchTopics(Request $request)
     {
-        $data = $request->validate(['q' => 'required|string|min:2|max:150']);
-        $topics = ThreadSearchQuery::applyTitle($this->publicTopics(), $data['q'])
+        $data = $request->validate(['q' => 'required|string|min:2|max:150', 'category_id' => self::CATEGORY_RULE]);
+        $categoryId = isset($data['category_id']) ? (int) $data['category_id'] : null;
+        $topics = ThreadSearchQuery::applyTitle($this->publicTopics($categoryId), $data['q'])
             ->orderByDesc('t.updated_at')->orderByDesc('t.id')->limit(12)
             ->select('t.id', 't.title', 'category.name as category')->get();
 
@@ -75,22 +90,27 @@ final class ForumAssistantController extends Controller
     public function ask(Request $request, ForumAssistant $assistant)
     {
         $actor = (int) $request->user()->id;
-        [$model, $question, $snapshot, $recent] = AdminAccess::whileAuthorized($actor, function () use ($assistant, $request): array {
-            $question = $request->validate(['question' => 'required|string|max:500'])['question'];
-            $topics = $this->publicTopics();
+        [$model, $question, $categoryId, $category, $snapshot, $recent] = AdminAccess::whileAuthorized($actor, function () use ($assistant, $request): array {
+            $data = $request->validate(['question' => 'required|string|max:500', 'category_id' => self::CATEGORY_RULE]);
+            $categoryId = isset($data['category_id']) ? (int) $data['category_id'] : null;
+            $topics = $this->publicTopics($categoryId);
 
-            return [$this->requiredModel($assistant), $question, $this->snapshot($topics), $this->recentTopics($topics)];
+            return [
+                $this->requiredModel($assistant), $data['question'], $categoryId, $this->categoryName($categoryId),
+                $this->snapshot($topics), $this->recentTopics($topics),
+            ];
         });
         $topics = array_column([...$snapshot['unanswered'], ...$recent], null, 'id');
         $answer = $this->runInference(fn () => $assistant->answer(
-            $model, $question, $snapshot['metrics'], $snapshot['unanswered'], $recent, app()->getLocale()
+            $model, $question, $snapshot['metrics'], $snapshot['unanswered'], $recent, app()->getLocale(), $category
         ));
 
-        return AdminAccess::whileAuthorized($actor, function () use ($topics, $answer) {
+        return AdminAccess::whileAuthorized($actor, function () use ($categoryId, $topics, $answer) {
+            $current = $this->publicTopics($categoryId);
             if ($topics) {
-                $current = $this->publicTopics()->whereIn('t.id', array_keys($topics))->get()->keyBy('id');
+                $currentById = $current->whereIn('t.id', array_keys($topics))->get()->keyBy('id');
                 foreach ($topics as $id => $topic) {
-                    if (!$current->has($id) || $this->threadData($current->get($id)) !== $topic) {
+                    if (!$currentById->has($id) || $this->threadData($currentById->get($id)) !== $topic) {
                         abort(response()->json(['message' => __('server.assistant_answer_stale')], 409));
                     }
                 }
@@ -164,11 +184,19 @@ final class ForumAssistantController extends Controller
             ?? abort(404, __('server.thread_unavailable'));
     }
 
-    private function publicTopics(): Builder
+    private function publicTopics(?int $categoryId, ?array $publicIds = null): Builder
     {
-        return ForumService::visibleThreads(null)
+        $publicIds ??= ForumService::visibleCategoryIds(null);
+        abort_unless($categoryId === null || in_array($categoryId, $publicIds, true), 404, __('server.assistant_category_unavailable'));
+
+        return DB::table('threads as t')->whereIn('t.category_id', $categoryId === null ? $publicIds : [$categoryId])
             ->join('categories as category', 'category.id', '=', 't.category_id')
             ->select('t.id', 't.title', 't.is_locked', 't.is_pinned', 't.created_at', 't.updated_at', 'category.name as category');
+    }
+
+    private function categoryName(?int $categoryId): ?string
+    {
+        return $categoryId === null ? null : DB::table('categories')->where('id', $categoryId)->value('name');
     }
 
     private function snapshot(Builder $topics): array
