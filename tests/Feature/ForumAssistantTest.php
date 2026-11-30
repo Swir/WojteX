@@ -106,6 +106,36 @@ class ForumAssistantTest extends TestCase
         Http::assertSentCount(2);
     }
 
+    public function test_review_keeps_a_linked_older_post_in_the_bounded_sample(): void
+    {
+        $admin = User::factory()->create(['role' => 'admin']);
+        $category = $this->category('Public');
+        $topic = $this->topic($admin, $category, 'Long discussion');
+        $other = $this->topic($admin, $category, 'Another discussion');
+        $unrelated = DB::table('posts')->where('thread_id', $other)->value('id');
+        for ($position = 2; $position <= 9; $position++) $this->postBody($admin, $topic, 'Reply '.$position);
+        $ids = DB::table('posts')->where('thread_id', $topic)->orderBy('id')->pluck('id')->all();
+        Http::fake([self::MODEL_URL => Http::response(['done' => true, 'message' => ['content' => json_encode([
+            'action' => 'none', 'summary' => 'Summary.', 'reason' => 'Reason.', 'draft' => '',
+        ], JSON_THROW_ON_ERROR)]])]);
+        $url = $this->reviewUrl($topic);
+        $this->actingAs($admin)->postJson($url, ['post_id' => $unrelated])->assertNotFound();
+        $this->postJson($url, ['post_id' => 0])->assertUnprocessable();
+        Http::assertNothingSent();
+
+        $older = $this->postJson($url, ['post_id' => $ids[1]])->assertOk()
+            ->assertJsonPath('focused_post_id', $ids[1])->assertJsonPath('sampled_posts', 6);
+        $this->assertSame([$ids[0], $ids[1], ...array_slice($ids, -4)], array_column($older->json('sources'), 'id'));
+        $recent = $this->postJson($url, ['post_id' => $ids[8]])->assertOk()
+            ->assertJsonPath('focused_post_id', $ids[8])->assertJsonPath('sampled_posts', 6);
+        $this->assertSame([$ids[0], ...array_slice($ids, -5)], array_column($recent->json('sources'), 'id'));
+        Http::assertSentCount(2);
+        $contexts = Http::recorded()->map(static fn (array $pair) =>
+            json_decode($pair[0]->data()['messages'][1]['content'], true, 512, JSON_THROW_ON_ERROR));
+        $this->assertSame([2, 6], $contexts->pluck('focused_sample_position')->all());
+        $this->assertSame('Reply 2', $contexts[0]['sampled_posts'][1]);
+    }
+
     public function test_review_withholds_results_if_a_sampled_post_changes_or_disappears(): void
     {
         $admin = User::factory()->create(['role' => 'admin']);

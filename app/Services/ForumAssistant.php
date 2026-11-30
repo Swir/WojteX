@@ -47,7 +47,7 @@ final class ForumAssistant
         return 'missing';
     }
 
-    public function review(string $model, array $thread, array $posts, int $total, string $locale): array
+    public function review(string $model, array $thread, array $posts, int $total, string $locale, ?int $focusedPosition = null): array
     {
         $properties = ['action' => ['type' => 'string', 'enum' => self::ACTIONS]];
         foreach (self::TEXT_LIMITS as $key => $limit) {
@@ -60,10 +60,12 @@ final class ForumAssistant
             'total_posts' => $total,
             'sampled_posts' => $posts,
         ];
+        if ($focusedPosition !== null) $context['focused_sample_position'] = $focusedPosition;
         $language = $locale === 'pl' ? 'Polish' : 'English';
         $result = $this->generate($model, $properties, $context, <<<PROMPT
 You advise a WojteX forum administrator on one public discussion. Answer in {$language}, using plain text.
 Return JSON with summary, action, reason, and draft. Summarize only the sampled posts and acknowledge missing context.
+If focused_sample_position is supplied, that 1-based position identifies the excerpt the administrator wants to review. Address it in the summary and use the other excerpts for context.
 Recommend none by default. Prefer none when evidence is ambiguous. Recommend pin only for durable community guidance.
 Recommend lock only for clearly resolved threads that need closure or clear repeated disruption supported by the sample.
 Give a concise reason. The optional draft is an editable reply asking useful follow-up questions or helping on the basis of the sample. Use an empty string if unnecessary.

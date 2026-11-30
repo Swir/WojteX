@@ -1555,6 +1555,7 @@ async function loadAdminAssistant(overview, focusCategory = false) {
                 <button class="button button-primary" type="submit">${icon('spark')}${tx('ui.assistant.analyze')}</button>
                 <div class="form-error" role="alert"></div>
             </form>
+            <p class="wx-assistant-help" data-assistant-review-target role="status"></p>
             <p class="wx-assistant-help" data-assistant-status role="status"></p>
             <section class="wx-assistant-review" data-assistant-result hidden></section>` : ''}
             <div class="wx-assistant-queues">
@@ -1565,6 +1566,8 @@ async function loadAdminAssistant(overview, focusCategory = false) {
         const reviewForm = $('[data-form="assistant-review"]', overview);
         reviewForm?.elements.topic.addEventListener('change', () => {
             clearAssistantReview(overview);
+            delete reviewForm.dataset.postId;
+            $('[data-assistant-review-target]', overview).textContent = '';
             $('.form-error', reviewForm).textContent = '';
         });
         if (focusCategory) $('#assistant-category', overview)?.focus({preventScroll: true});
@@ -1777,13 +1780,16 @@ async function checkAssistantModel(button) {
     }
 }
 
-function assistantTopicIdFromLink(text) {
+function assistantTargetFromLink(text) {
     try {
         const url = new URL(text, location.href);
         if (url.origin !== location.origin || url.pathname !== location.pathname) return null;
-        const match = /^#\/?thread\/([1-9]\d*)(?:\?.*)?$/.exec(url.hash);
-        const id = Number(match?.[1]);
-        return Number.isSafeInteger(id) && id > 0 ? id : null;
+        const match = /^#\/?thread\/([1-9]\d*)(?:\?(.*))?$/.exec(url.hash);
+        const topicId = Number(match?.[1]);
+        if (!Number.isSafeInteger(topicId) || topicId < 1) return null;
+        const post = Number(new URLSearchParams(match[2]).get('post'));
+        const postId = Number.isSafeInteger(post) && post > 0 ? post : null;
+        return {topicId, postId};
     } catch (_) {
         return null;
     }
@@ -1796,20 +1802,20 @@ async function searchAssistantTopics(form, term) {
     const rows = $('[data-assistant-topic-search-results]', panel);
     rows.replaceChildren();
     status.textContent = tr('ui.quick_search.loading');
-    const topicId = assistantTopicIdFromLink(term);
-    const query = new URLSearchParams(topicId === null ? {q: term} : {topic_id: String(topicId)});
+    const {topicId, postId} = assistantTargetFromLink(term) ?? {};
+    const query = new URLSearchParams(topicId ? {topic_id: String(topicId)} : {q: term});
     const category = form.closest('[data-assistant-overview]').dataset.assistantCategory;
     if (category) query.set('category_id', category);
     try {
         const {data} = await request('/api/admin/assistant/topics?' + query);
         if (!form.isConnected) return;
         rows.innerHTML = data.map(topic => `<li>
-            <button type="button" class="wx-search-result wx-assistant-topic-choice" data-action="assistant-topic-select" data-id="${Number(topic.id)}">
+            <button type="button" class="wx-search-result wx-assistant-topic-choice" data-action="assistant-topic-select" data-id="${Number(topic.id)}"${postId ? ` data-post-id="${postId}"` : ''}>
                 ${icon('message')}<span><strong>${e(topic.title)}</strong><small>${e(topic.category)}</small></span>${icon('arrow-right')}
             </button>
         </li>`).join('');
         status.textContent = data.length ? tr('ui.assistant.search_results', {count: counted(data.length, 'topics')})
-            : tr(topicId === null ? 'ui.assistant.search_empty' : 'ui.assistant.link_unavailable');
+            : tr(topicId ? 'ui.assistant.link_unavailable' : 'ui.assistant.search_empty');
     } catch (error) {
         status.textContent = '';
         if (form.isConnected) throw error;
@@ -1817,16 +1823,22 @@ async function searchAssistantTopics(form, term) {
 }
 
 function selectAssistantTopic(button) {
-    const select = $('[data-form="assistant-review"] select', button.closest('[data-assistant-overview]'));
+    const overview = button.closest('[data-assistant-overview]');
+    const select = $('[data-form="assistant-review"] select', overview);
     if (!select || select.disabled) return;
     const title = button.dataset.name ?? $('strong', button).textContent;
     const id = button.dataset.id;
-    const changed = select.value !== id;
+    const postId = button.dataset.postId || '';
+    const changed = select.value !== id || (select.form.dataset.postId || '') !== postId;
     const current = Array.from(select.options).find(option => option.value === id);
     if (current) current.textContent = title;
     else select.add(new Option(title, id));
     select.value = id;
     if (changed) select.dispatchEvent(new Event('change'));
+    if (postId) {
+        select.form.dataset.postId = postId;
+        $('[data-assistant-review-target]', overview).textContent = tr('ui.assistant.include_linked_post');
+    }
     const search = button.closest('.wx-assistant-topic-search');
     if (search) search.open = false;
     select.focus();
@@ -1845,10 +1857,11 @@ async function reviewAssistantTopic(form, id) {
     const status = $('[data-assistant-status]', overview);
     const result = clearAssistantReview(overview);
     const select = form.elements.topic;
+    const postId = Number(form.dataset.postId) || null;
     select.disabled = true;
     status.textContent = tr('ui.assistant.analyzing');
     try {
-        const data = await request(`/api/admin/assistant/topics/${id}/review`, {method: 'POST'});
+        const data = await request(`/api/admin/assistant/topics/${id}/review`, {method: 'POST', body: {post_id: postId}});
         if (!form.isConnected || Number(select.value) !== id) return;
         const {thread, review} = data;
         const action = Object.hasOwn(assistantActions, review.action) ? assistantActions[review.action] : null;
@@ -1859,6 +1872,7 @@ async function reviewAssistantTopic(form, id) {
             ${data.sources?.length ? `<details class="wx-assistant-review-sources wx-assistant-list">
                 <summary>${tx('ui.assistant.sources')}</summary>
                 <ul>${data.sources.map(source => `<li>
+                    ${source.id === data.focused_post_id ? `<small>${tx('ui.assistant.linked_post')}</small>` : ''}
                     <p class="wx-assistant-text">${e(source.excerpt)}</p>
                     <a class="button button-small button-ghost" href="#/thread/${Number(thread.id)}?post=${Number(source.id)}">${tx('ui.assistant.open_source')}${icon('arrow-up-right')}</a>
                 </li>`).join('')}</ul>

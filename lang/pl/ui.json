@@ -616,6 +616,8 @@
   "ui.assistant.search_topic": "Szukaj tematu po tytule lub linku",
   "ui.assistant.title_or_link": "Tytuł lub link do tematu",
   "ui.assistant.link_unavailable": "Podlinkowany temat jest niedostępny w tym widoku.",
+  "ui.assistant.include_linked_post": "Analiza obejmie wskazany wpis.",
+  "ui.assistant.linked_post": "Wpis wskazany w linku",
   "ui.assistant.search_results": "Znaleziono :count.",
   "ui.assistant.search_empty": "Żaden publiczny temat nie pasuje do tego tytułu.",
   "ui.assistant.analyze": "Przeanalizuj",
