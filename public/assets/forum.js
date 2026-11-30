@@ -1425,12 +1425,17 @@ function adminAssistant() {
         <div data-assistant-overview></div>`;
 }
 
-function assistantTopicList(title, topics, field) {
+function assistantTopicList(title, topics, field, model) {
     return `<section class="wx-assistant-list">
         <h3>${tx(title)}</h3>
-        ${topics.length ? `<ul>${topics.map(topic => `<li>
-            <a href="#/thread/${Number(topic.id)}">${e(topic.title)}</a>
-            <small>${e(topic.category)} · ${e(relative(topic[field]))}</small>
+        ${topics.length ? `<ul>${topics.map(topic => `<li class="wx-assistant-topic-row">
+            <div>
+                <a href="#/thread/${Number(topic.id)}">${e(topic.title)}</a>
+                <small>${e(topic.category)} · ${e(relative(topic[field]))}</small>
+            </div>
+            ${model ? `<button type="button" class="button button-small button-ghost" data-action="assistant-topic-select"
+                data-id="${Number(topic.id)}" data-name="${e(topic.title)}"
+                aria-label="${tx('ui.assistant.choose_review_label', {name: topic.title})}">${tx('ui.assistant.choose_review')}</button>` : ''}
         </li>`).join('')}</ul>` : `<p>${tx('ui.assistant.empty')}</p>`}
     </section>`;
 }
@@ -1494,8 +1499,8 @@ async function loadAdminAssistant(overview, focusCategory = false) {
             <p class="wx-assistant-help" data-assistant-status role="status"></p>
             <section class="wx-assistant-review" data-assistant-result hidden></section>` : ''}
             <div class="wx-assistant-queues">
-                ${assistantTopicList('ui.assistant.unanswered', data.unanswered, 'created_at')}
-                ${assistantTopicList('ui.assistant.recent', data.recent, 'updated_at')}
+                ${assistantTopicList('ui.assistant.unanswered', data.unanswered, 'created_at', data.model)}
+                ${assistantTopicList('ui.assistant.recent', data.recent, 'updated_at', data.model)}
             </div>`;
         const nextQuestion = $('textarea[name="question"]', overview);
         if (nextQuestion && assistantQuestionDrafts.has(overview)) {
@@ -1719,7 +1724,7 @@ async function searchAssistantTopics(form, term) {
 function selectAssistantTopic(button) {
     const select = $('[data-form="assistant-review"] select', button.closest('[data-assistant-overview]'));
     if (!select || select.disabled) return;
-    const title = $('strong', button).textContent;
+    const title = button.dataset.name ?? $('strong', button).textContent;
     const id = button.dataset.id;
     const current = Array.from(select.options).find(option => option.value === id);
     if (current) current.textContent = title;
