@@ -6,6 +6,7 @@
 - Copy the assistant’s answer with the original question and direct links to cited discussions.
 - Compare replies in public discussions across two consecutive seven-day periods in the assistant dashboard and copied briefing.
 - Open the full correspondence with one account by choosing the participant’s name on a private message.
+- Start a message to the selected participant from the conversation header, including while searching the conversation.
 
 - Find sent and received private messages by the other participant's name, with an optional text search.
 - Return to the last available moderation page when reviewing the final report on a page.
