@@ -801,7 +801,7 @@
   "ui.messages.search_partner": "Other participant’s name",
   "ui.messages.open_conversation": "View conversation with :name",
   "ui.messages.conversation_with": "Conversation with :name",
-  "ui.messages.close_conversation": "Show all participants",
+  "ui.messages.close_conversation": "Back to mailbox",
   "ui.messages.conversation_empty_help": "Change the search phrase or folder.",
   "ui.messages.search_submit": "Search",
   "ui.messages.search_clear": "Clear search",

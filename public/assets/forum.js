@@ -300,7 +300,7 @@ async function navigate() {
         const denied = err.status === 401 || err.status === 403;
         const retry = `<button class="button button-secondary" data-action="retry-view">${tx('ui.common.retry')}</button>`;
         const clearSearch = route.name === 'messages' && mailboxSearch && !denied
-            ? `<button type="button" class="button button-ghost" data-action="clear-mailbox-search">${tx('ui.messages.search_clear')}</button>`
+            ? `<button type="button" class="button button-ghost" data-action="clear-mailbox-search">${tx(mailboxSearch.conversation ? 'ui.messages.close_conversation' : 'ui.messages.search_clear')}</button>`
             : '';
         const target = denied ? view : content;
         if (route.name === 'messages' && denied) {
@@ -1196,16 +1196,12 @@ function mailboxUrl(folder, page = 1) {
     return '#/messages' + (params.size ? '?' + params : '');
 }
 
-function updateMailboxSearch({term = '', partner = '', conversation = null, showAll = false} = {}) {
+function updateMailboxSearch({term = '', partner = '', conversation = null, targetHash = null} = {}) {
     mailboxSearch = term || partner || conversation ? {account: state.user?.id, term, partner, conversation} : null;
     const field = document.activeElement?.id === 'mailbox-partner' ? '#mailbox-partner' : '#mailbox-query';
-    if (!showAll) $(field)?.focus({preventScroll: true});
-    const {query} = routeInfo();
-    if (showAll && query.has('folder')) {
-        updateRouteQuery({folder: null, page: null});
-        return;
-    }
-    if (query.has('page')) {
+    if (!conversation || targetHash === null) $(field)?.focus({preventScroll: true});
+    if (targetHash !== null && targetHash !== location.hash) history.replaceState(history.state, '', targetHash);
+    if (targetHash === null && routeInfo().query.has('page')) {
         updateRouteQuery({page: null});
         return;
     }
@@ -3356,11 +3352,13 @@ case 'message-unblock':confirmModal(tr('ui.messages.unblock_title'),tr('ui.messa
 },false);break;
 case 'message-report':reportMessageModal(id);break;
 case 'message-reply':replyMessageModal(button);break;
-case 'mailbox-conversation':
+case 'mailbox-conversation': {
     button.focus({preventScroll: true});
-    await updateMailboxSearch({conversation: {id, name: button.dataset.name}, showAll: true});
+    const returnTo = {term: mailboxSearch?.term, partner: mailboxSearch?.partner, targetHash: location.hash};
+    await updateMailboxSearch({conversation: {id, name: button.dataset.name, returnTo}, targetHash: mailboxUrl('all')});
     break;
-case 'clear-mailbox-search':await updateMailboxSearch();break;
+}
+case 'clear-mailbox-search':await updateMailboxSearch(mailboxSearch?.conversation?.returnTo);break;
 case 'message-read':
     await request(`/api/messages/${id}/read`, {method: 'PATCH'});
     if (button.isConnected) {
