@@ -107,12 +107,15 @@ class PrivateMessageController extends Controller
             ];
         })->values();
         $unreadSummary = $unread->selectRaw('COUNT(*) AS total, MAX(id) AS through_id')->first();
+        $conversationThrough = $participantId === null ? null : PrivateMessageReadReceiptQuery::unread($id)
+            ->where('sender_id', $participantId)->max('id');
         return response()->json([
             'data' => $data,
             'current_page' => $messages->currentPage(),
             'last_page' => $messages->lastPage(),
             'unread' => (int) $unreadSummary->total,
             'unread_through_id' => $unreadSummary->through_id === null ? null : (int) $unreadSummary->through_id,
+            'conversation_unread_through_id' => $conversationThrough === null ? null : (int) $conversationThrough,
         ]);
     }
 
@@ -323,9 +326,29 @@ class PrivateMessageController extends Controller
     {
         $viewer = $this->allowAccount($request);
         $data = $request->validate(['through_id' => 'required|integer|min:1']);
+
+        return $this->markReadThrough($viewer, (int) $data['through_id']);
+    }
+
+    public function markConversationRead(Request $request): JsonResponse
+    {
+        $viewer = $this->allowAccount($request);
+        $data = validator($request->post(), [
+            'through_id' => 'required|integer|min:1',
+            'participant_id' => 'required|integer|min:1',
+        ])->validate();
+
+        return $this->markReadThrough($viewer, (int) $data['through_id'], (int) $data['participant_id']);
+    }
+
+    private function markReadThrough(int $viewer, int $throughId, ?int $participantId = null): JsonResponse
+    {
+        $eligible = PrivateMessageReadReceiptQuery::eligibleThrough($viewer, $throughId);
+        if ($participantId !== null) {
+            $eligible->where('sender_id', $participantId);
+        }
         $time = now();
-        $updated = PrivateMessageReadReceiptQuery::eligibleThrough($viewer, (int) $data['through_id'])
-            ->update(['read_at' => $time, 'updated_at' => $time]);
+        $updated = $eligible->update(['read_at' => $time, 'updated_at' => $time]);
 
         if ($updated === 0) {
             abort_unless(PrivateMessageReadReceiptQuery::activeRecipient($viewer)->exists(),

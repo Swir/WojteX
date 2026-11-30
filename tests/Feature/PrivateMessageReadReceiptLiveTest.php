@@ -128,4 +128,54 @@ class PrivateMessageReadReceiptLiveTest extends TestCase
         $this->putJson('/api/messages/read-all', ['through_id' => $new])->assertForbidden();
         $this->assertDatabaseHas('private_messages', ['id' => $new, 'read_at' => null]);
     }
+
+    public function test_marking_a_conversation_only_updates_visible_incoming_messages_from_the_selected_account(): void
+    {
+        $reader = $this->account('Reader');
+        $sender = $this->account('Sender');
+        $other = $this->account('Other');
+        $other->forceFill(['name' => $sender->name])->save();
+        $send = fn (User $from, User $to, array $attributes = []) => DB::table('private_messages')->insertGetId([
+            ...$attributes, 'sender_id' => $from->id, 'recipient_id' => $to->id,
+            'body' => 'Synthetic conversation message', 'created_at' => now(), 'updated_at' => now(),
+        ]);
+        $target = $send($sender, $reader, ['sender_hidden_at' => now()]);
+        $differentAccount = $send($other, $reader);
+        $outgoing = $send($reader, $sender);
+        $anotherMailbox = $send($sender, $other);
+        $alreadyRead = $send($sender, $reader, ['read_at' => '2026-01-02 03:04:05']);
+        $secondTarget = $send($sender, $reader);
+        $willHide = $send($sender, $reader);
+        $differentNewest = $send($other, $reader);
+
+        $url = '/api/messages/conversations/read-all';
+        $this->putJson($url, ['participant_id' => $sender->id, 'through_id' => $willHide])->assertUnauthorized();
+        $this->actingAs($reader);
+        $this->postJson('/api/messages/search', ['participant_id' => $sender->id])->assertOk()
+            ->assertJsonPath('unread', 5)->assertJsonPath('unread_through_id', $differentNewest)
+            ->assertJsonPath('conversation_unread_through_id', $willHide);
+        $this->putJson($url.'?participant_id='.$sender->id, ['through_id' => $willHide])
+            ->assertUnprocessable()->assertJsonValidationErrors('participant_id');
+
+        $this->deleteJson('/api/messages/'.$willHide)->assertOk();
+        $later = $send($sender, $reader);
+        $scope = ['participant_id' => $sender->id, 'through_id' => $willHide];
+        $this->putJson($url, $scope)->assertOk()->assertExactJson(['marked' => 2]);
+        $receipt = DB::table('private_messages')->where('id', $target)->value('read_at');
+        $this->assertNotNull($receipt);
+        $this->travel(1)->second();
+        $this->putJson($url, $scope)->assertOk()->assertExactJson(['marked' => 0]);
+        $this->assertDatabaseHas('private_messages', ['id' => $target, 'read_at' => $receipt]);
+        $this->assertSame(2, DB::table('private_messages')->whereIn('id', [$target, $secondTarget])->whereNotNull('read_at')->count());
+        $this->assertDatabaseHas('private_messages', ['id' => $alreadyRead, 'read_at' => '2026-01-02 03:04:05']);
+        foreach ([$differentAccount, $differentNewest, $outgoing, $anotherMailbox, $willHide, $later] as $unread) {
+            $this->assertDatabaseHas('private_messages', ['id' => $unread, 'read_at' => null]);
+        }
+        $this->postJson('/api/messages/search', ['participant_id' => $sender->id])->assertOk()
+            ->assertJsonPath('unread', 3)->assertJsonPath('conversation_unread_through_id', $later);
+
+        DB::table('users')->where('id', $reader->id)->update(['is_banned' => true]);
+        $this->putJson($url, ['participant_id' => $sender->id, 'through_id' => $later])->assertForbidden();
+        $this->assertDatabaseHas('private_messages', ['id' => $later, 'read_at' => null]);
+    }
 }

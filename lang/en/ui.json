@@ -777,6 +777,7 @@
   "ui.messages.sent_to": "Sent",
   "ui.messages.mark_read": "Mark as read",
   "ui.messages.mark_all_read": "Mark all as read",
+  "ui.messages.mark_conversation_read": "Mark conversation as read",
   "ui.messages.marked_all_read": "Messages marked as read.",
   "ui.messages.already_read": "There were no remaining messages to mark.",
   "ui.messages.pages": "Mailbox pages",
