@@ -1410,6 +1410,7 @@ function renderAdminView() {
 const assistantReviews = new WeakMap();
 const assistantBriefings = new WeakMap();
 const assistantAnswers = new WeakMap();
+const assistantQuestionDrafts = new WeakMap();
 const assistantMetricLabels = {
     new_topics_7d: 'ui.assistant.new_topics',
     new_topics_previous_7d: 'ui.assistant.previous_topics',
@@ -1435,6 +1436,8 @@ function assistantTopicList(title, topics, field) {
 }
 
 async function loadAdminAssistant(overview, focusCategory = false) {
+    const question = $('textarea[name="question"]', overview);
+    if (question) assistantQuestionDrafts.set(overview, question.value);
     overview.innerHTML = `<p role="status">${tx('ui.common.loading_content')}</p>`;
     const candidate = Number(state.route.query.get('assistant_topic'));
     const topicId = Number.isSafeInteger(candidate) && candidate > 0 ? candidate : null;
@@ -1494,8 +1497,14 @@ async function loadAdminAssistant(overview, focusCategory = false) {
                 ${assistantTopicList('ui.assistant.unanswered', data.unanswered, 'created_at')}
                 ${assistantTopicList('ui.assistant.recent', data.recent, 'updated_at')}
             </div>`;
+        const nextQuestion = $('textarea[name="question"]', overview);
+        if (nextQuestion && assistantQuestionDrafts.has(overview)) {
+            nextQuestion.value = assistantQuestionDrafts.get(overview);
+            assistantQuestionDrafts.delete(overview);
+        }
         if (focusCategory) $('#assistant-category', overview)?.focus({preventScroll: true});
     } catch (error) {
+        if (error.status === 401 || error.status === 403) assistantQuestionDrafts.delete(overview);
         if (overview.isConnected) overview.innerHTML = `<p role="alert">${e(error.message)}</p>
             <button class="button button-secondary" type="button" data-action="assistant-retry">${tx('ui.common.retry')}</button>
             ${categoryId ? `<button class="button button-ghost" type="button" data-action="assistant-category-clear">${tx('ui.follow.all_categories')}</button>` : ''}`;
