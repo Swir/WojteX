@@ -690,16 +690,25 @@ function pagination(current, last, total, label = 'topics') {
         <span>${tx('ui.pagination.summary', {current: count(current), last: count(last), total: counted(total, label)})}</span>
         <div class="pagination-actions">
             <button type="button" class="button button-ghost" data-action="page" data-page="${current - 1}" ${current <= 1 ? 'disabled' : ''} aria-label="${tx('ui.pagination.previous')}">${icon('arrow-left')}</button>
-            <form data-form="page-jump" class="wx-page-jump">
-                <input type="number" name="page" min="1" max="${last}" step="1" value="${current}" inputmode="numeric" required aria-label="${tx('ui.pagination.page_number')}">
-                <button type="submit" class="button button-secondary">${tx('ui.pagination.jump')}</button>
-            </form>
+            ${pageJumpForm(current, last)}
             <button type="button" class="button button-ghost" data-action="page" data-page="${current + 1}" ${current >= last ? 'disabled' : ''} aria-label="${tx('ui.pagination.next')}">${icon('arrow-right')}</button>
         </div>
     </nav>`;
 }
 
+function pageJumpForm(current, last) {
+    return `<form data-form="page-jump" class="wx-page-jump">
+        <input type="number" name="page" min="1" max="${last}" step="1" value="${current}" inputmode="numeric" required aria-label="${tx('ui.pagination.page_number')}">
+        <button type="submit" class="button button-secondary">${tx('ui.pagination.jump')}</button>
+    </form>`;
+}
+
 function goToPage(page) {
+    if (state.route?.name === 'messages') {
+        $('.private-message-pager [aria-current="page"]')?.focus({preventScroll: true});
+        updateRouteQuery({page: page === 1 ? null : page});
+        return;
+    }
     const next = {page};
     if (state.route?.name === 'thread') Object.assign(next, {post: null, section: null, number: null, unread: null, latest: null});
     $('#main-content').focus({preventScroll: true});
@@ -1294,7 +1303,11 @@ async function renderPrivateMessages(route, token) {
     }).join('');
     const currentPage = result.current_page;
     const lastPage = result.last_page;
-    const pager = lastPage > 1 ? `<nav class="private-message-pager" aria-label="${tx('ui.messages.pages')}">${Array.from({length: Math.min(7, lastPage)}, (_, i) => i + Math.max(1, Math.min(currentPage - 3, lastPage - 6))).map(page => `<a class="button button-small ${page === currentPage ? 'button-primary' : 'button-secondary'}" href="${e(mailboxUrl(folder, page))}"${page === currentPage ? ' aria-current="page"' : ''}>${count(page)}</a>`).join('')}</nav>` : '';
+    const pager = lastPage > 1 ? `<nav class="private-message-pager" aria-label="${tx('ui.messages.pages')}">
+        <span>${tx('ui.messages.page_position', {current: count(currentPage), last: count(lastPage)})}</span>
+        ${Array.from({length: Math.min(7, lastPage)}, (_, i) => i + Math.max(1, Math.min(currentPage - 3, lastPage - 6))).map(page => `<a class="button button-small ${page === currentPage ? 'button-primary' : 'button-secondary'}" href="${e(mailboxUrl(folder, page))}"${page === currentPage ? ' aria-current="page"' : ''}>${count(page)}</a>`).join('')}
+        ${pageJumpForm(currentPage, lastPage)}
+    </nav>` : '';
     if (!mailboxContent(view)) {
         view.innerHTML=`<section class="panel private-message-compose" data-mailbox-owner="${Number(state.user.id)}" data-mailbox-language="${e(activeLocale())}"><div class="discussion-toolbar"><h2>${tx('ui.messages.compose')}</h2><small data-mailbox-unread role="status"></small></div>
         <form data-form="private-message"><div class="form-error" role="alert"></div>
