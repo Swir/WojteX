@@ -1548,11 +1548,7 @@ async function loadAdminAssistant(overview, focusCategory = false) {
                 ${assistantTopicList('ui.assistant.unanswered', data.unanswered, 'created_at', data.model, data.next_unanswered)}
                 ${assistantTopicList('ui.assistant.recent', data.recent, 'updated_at', data.model)}
             </div>`;
-        const nextQuestion = $('textarea[name="question"]', overview);
-        if (nextQuestion && assistantQuestionDrafts.has(overview)) {
-            nextQuestion.value = assistantQuestionDrafts.get(overview);
-            assistantQuestionDrafts.delete(overview);
-        }
+        prepareAssistantQuestion(overview);
         const reviewForm = $('[data-form="assistant-review"]', overview);
         reviewForm?.elements.topic.addEventListener('change', () => {
             clearAssistantReview(overview);
@@ -1599,11 +1595,33 @@ function assistantQuestions() {
                 <textarea name="question" rows="2" maxlength="500" required aria-describedby="assistant-question-help"></textarea>
             </label>
             <button type="submit" class="button button-primary">${icon('spark')}${tx('ui.assistant.ask')}</button>
+            <div class="wx-assistant-question-examples" data-assistant-question-examples role="group" aria-label="${tx('ui.assistant.question_examples')}">
+                <button type="button" class="button button-ghost">${tx('ui.assistant.question_activity')}</button>
+                <button type="button" class="button button-ghost">${tx('ui.assistant.question_unanswered')}</button>
+            </div>
             <div class="form-error" role="alert"></div>
         </form>
         <p class="wx-assistant-help" role="status" data-assistant-question-status></p>
         <section class="wx-assistant-review" data-assistant-answer hidden></section>
     </section>`;
+}
+
+function prepareAssistantQuestion(overview) {
+    const field = $('textarea[name="question"]', overview);
+    if (!field) return;
+    field.value = assistantQuestionDrafts.get(overview) ?? '';
+    assistantQuestionDrafts.delete(overview);
+    const examples = $('[data-assistant-question-examples]', overview);
+    const updateExamples = () => { examples.hidden = Boolean(field.value.trim()); };
+    field.addEventListener('input', updateExamples);
+    examples.addEventListener('click', event => {
+        const button = event.target.closest('button');
+        if (!button || field.readOnly || field.value.trim()) return;
+        field.value = button.textContent.trim();
+        field.focus();
+        updateExamples();
+    });
+    updateExamples();
 }
 
 async function askAssistant(form, question) {
