@@ -5,6 +5,7 @@
 - Pause the remaining attachment uploads after a connection error or server timeout and resume from the interrupted file.
 
 - Ask the built-in assistant about public forum activity and open the discussions cited in its answer.
+- Insert and edit a suggested question about activity or unanswered topics before sending it to the assistant.
 - Filter the assistant’s activity counts, discussion queues, title search and AI responses to one public category.
 - Keep the question text when switching the assistant to another category.
 - Select a topic for AI review directly from the unanswered or recent discussion queue.

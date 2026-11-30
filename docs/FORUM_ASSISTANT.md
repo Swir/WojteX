@@ -10,7 +10,7 @@ W kolejce tematów bez odpowiedzi użyj **Pokaż więcej**, aby dołączyć kole
 
 Przycisk **Kopiuj raport** kopiuje liczniki, podsumowanie i uzasadnienia wraz z bezpośrednimi linkami do dyskusji. Jeśli przeglądarka blokuje dostęp do schowka, WojteX zaznaczy tekst raportu do ręcznego skopiowania.
 
-W sekcji **Zapytaj o forum** możesz zapytać własnymi słowami, na przykład „Które tematy czekają najdłużej na odpowiedź?” albo „Jak zmieniła się liczba nowych tematów?”. Model otrzymuje pytanie, liczniki aktywności oraz identyfikatory, tytuły i daty maksymalnie ośmiu tematów z każdej kolejki. Pod odpowiedzią możesz otworzyć wskazaną dyskusję lub wybrać ją do szczegółowej analizy. Odpowiedź pozostaje w otwartej zakładce do czasu przejścia dalej lub odświeżenia strony.
+W sekcji **Zapytaj o forum** możesz zapytać własnymi słowami lub wstawić gotowe pytanie i edytować je przed wysłaniem. Model otrzymuje pytanie, liczniki aktywności oraz identyfikatory, tytuły i daty maksymalnie ośmiu tematów z każdej kolejki. Pod odpowiedzią możesz otworzyć wskazaną dyskusję lub wybrać ją do szczegółowej analizy. Odpowiedź pozostaje w otwartej zakładce do czasu przejścia dalej lub odświeżenia strony.
 
 Przycisk **Kopiuj odpowiedź** kopiuje pytanie, odpowiedź i bezpośrednie linki do przywołanych dyskusji. Przy zablokowanym schowku WojteX zaznaczy tekst do skopiowania ręcznie.
 
