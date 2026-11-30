@@ -236,8 +236,11 @@ final class ForumAssistantController extends Controller
 
     private function unansweredTopics(Builder $topics): Builder
     {
+        $posts = DB::table('posts')->selectRaw('1')->whereColumn('posts.thread_id', 't.id');
+
         return (clone $topics)->where('t.is_locked', false)
-            ->whereRaw('(SELECT COUNT(*) FROM posts WHERE posts.thread_id = t.id) = 1');
+            ->whereExists($posts)
+            ->whereNotExists((clone $posts)->offset(1)->limit(1));
     }
 
     private function recentTopics(Builder $topics): array

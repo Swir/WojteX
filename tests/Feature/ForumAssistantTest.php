@@ -236,6 +236,9 @@ class ForumAssistantTest extends TestCase
         DB::table('threads')->where('id', $hidden)->update(['created_at' => now()->subDays(8)]);
         $answered = $this->topic($admin, $public, 'Answered already');
         $this->postBody($admin, $answered, 'A reply.');
+        $empty = $this->topic($admin, $public, 'Imported topic without posts');
+        DB::table('threads')->where('id', $empty)->update(['created_at' => now()->subDays(30)]);
+        DB::table('posts')->where('thread_id', $empty)->delete();
         $archive = $this->topic($admin, $public, 'Archive discussion');
         DB::table('threads')->where('id', $archive)->update(['created_at' => now()->subDays(30), 'is_locked' => true]);
         foreach ([
