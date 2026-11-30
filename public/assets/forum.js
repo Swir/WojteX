@@ -2564,6 +2564,7 @@ async function openThreadAttachments() {
             <label class="field"><span>${tx('ui.attachment.thread_sort')}</span>
                 <select name="sort">
                     <option value="recent">${tx('ui.attachment.thread_sort_recent')}</option>
+                    <option value="oldest">${tx('ui.attachment.thread_sort_oldest')}</option>
                     <option value="largest">${tx('ui.attachment.thread_sort_largest')}</option>
                 </select>
             </label>
@@ -2601,7 +2602,7 @@ async function loadThreadAttachments(form, {term, kind, sort}, cursor = null) {
         const query = new URLSearchParams();
         if (term) query.set('q', term);
         if (kind) query.set('kind', kind);
-        if (sort === 'largest') query.set('sort', sort);
+        if (sort !== 'recent') query.set('sort', sort);
         if (cursor !== null) {
             query.set('before', String(cursor.id));
             if (sort === 'largest') query.set('before_size', String(cursor.size));

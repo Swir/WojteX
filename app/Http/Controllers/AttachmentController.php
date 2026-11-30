@@ -17,7 +17,7 @@ class AttachmentController extends Controller
         $data = $request->validate([
             'q' => 'nullable|string|max:150',
             'kind' => 'nullable|string|in:images,other',
-            'sort' => 'nullable|string|in:recent,largest',
+            'sort' => 'nullable|string|in:recent,oldest,largest',
             'before' => 'nullable|required_with:before_size|integer|min:1',
             'before_size' => [
                 'nullable', 'integer', 'min:0',
@@ -28,6 +28,7 @@ class AttachmentController extends Controller
         $visible = Forum::visibleThreads($request->user())->where('t.id', $id);
         abort_unless($visible->exists(), 404, __('server.thread_unavailable'));
 
+        $oldest = ($data['sort'] ?? null) === 'oldest';
         $query = DB::table('attachments')->join('posts', 'posts.id', '=', 'attachments.post_id')
             ->whereIn('posts.thread_id', $visible->select('t.id'));
         if (ThreadSearchQuery::shouldSearch($data['q'] ?? null)) {
@@ -47,11 +48,11 @@ class AttachmentController extends Controller
                         ->where('attachments.id', '<', $data['before'])));
             }
         } elseif (isset($data['before'])) {
-            $query->where('attachments.id', '<', $data['before']);
+            $query->where('attachments.id', $oldest ? '>' : '<', $data['before']);
         }
 
         $pageSize = 12;
-        $rows = $query->orderByDesc('attachments.id')->limit($pageSize + 1)
+        $rows = $query->orderBy('attachments.id', $oldest ? 'asc' : 'desc')->limit($pageSize + 1)
             ->get(['attachments.id', 'attachments.post_id', 'attachments.name', 'attachments.mime', 'attachments.size']);
         $page = $rows->take($pageSize);
         $last = $rows->count() > $pageSize ? $page->last() : null;

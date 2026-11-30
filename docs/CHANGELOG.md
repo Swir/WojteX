@@ -36,6 +36,7 @@
 - See the excerpts used in an AI topic review and open each source post directly.
 - See a highlighted excerpt from a matching reply in forum search and jump directly to that post.
 - Sort a discussion's attachment list by file size while keeping the name and file type filters.
+- Browse a discussion’s attachments from the oldest upload while keeping the name and file type filters.
 - Highlight matching text in private message search results across mailbox folders and pages.
 - Filter administrator account searches by active or blocked status, including accounts outside the latest 100.
 - Open a table of contents and jump to a section in posts with at least three headings.
