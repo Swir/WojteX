@@ -60,6 +60,7 @@ Route::middleware('installed')->group(function(){
                 Route::post('/messages/search',[PrivateMessageController::class,'search'])->middleware('throttle:60,1,pm-search');
                 Route::post('/messages',[PrivateMessageController::class,'send'])->middleware('throttle:10,1');
                 Route::put('/messages/read-all',[PrivateMessageController::class,'markAllRead'])->middleware('throttle:30,1,pm-read-all');
+                Route::put('/messages/conversations/read-all',[PrivateMessageController::class,'markConversationRead'])->middleware('throttle:30,1,pm-read-all');
                 Route::post('/messages/{id}/report',[PrivateMessageController::class,'report'])->whereNumber('id')->middleware('throttle:5,1');
                 Route::patch('/messages/{id}/read',[PrivateMessageController::class,'markRead'])->whereNumber('id');
                 Route::delete('/messages/{id}',[PrivateMessageController::class,'hide'])->whereNumber('id');

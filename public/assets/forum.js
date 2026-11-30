@@ -1313,8 +1313,8 @@ async function renderPrivateMessages(route, token) {
         received: tr('ui.messages.received_empty'),
         sent: tr('ui.messages.sent_empty'),
     };
-    const throughId = Number(result.unread_through_id);
-    const markAll = !searching && (folder === 'all' || folder === 'unread') && Number.isSafeInteger(throughId) && throughId > 0;
+    const throughId = Number(conversation ? result.conversation_unread_through_id : result.unread_through_id);
+    const markAll = !term && !partnerFilter && (folder === 'all' || folder === 'unread') && Number.isSafeInteger(throughId) && throughId > 0;
     const canWriteInConversation = conversation && !blockedIds.has(conversation.id);
     const noMessages = searching
         ? empty(tr('ui.messages.search_empty'), tr(conversation ? 'ui.messages.conversation_empty_help' : 'ui.messages.search_empty_help'), 'search')
@@ -1324,7 +1324,7 @@ async function renderPrivateMessages(route, token) {
             <div class="discussion-toolbar wx-mailbox-heading">
                 <h2${conversation ? ' tabindex="-1"' : ''}>${conversation ? tx('ui.messages.conversation_with', {name: conversation.name}) : tx('ui.messages.mailbox')}</h2>
                 ${canWriteInConversation ? `<button type="button" class="button button-primary" data-action="message-reply" data-recipient="${Number(conversation.id)}" data-name="${e(conversation.name)}">${icon('message')}${tx('ui.messages.compose')}</button>` : ''}
-                ${markAll ? `<button type="button" class="button button-secondary" data-action="message-read-all" data-through-id="${throughId}">${icon('check-circle')}${tx('ui.messages.mark_all_read')}</button>` : ''}
+                ${markAll ? `<button type="button" class="button button-secondary" data-action="${conversation ? 'message-read-conversation' : 'message-read-all'}" data-through-id="${throughId}"${conversation ? ` data-id="${Number(conversation.id)}"` : ''}>${icon('check-circle')}${tx(conversation ? 'ui.messages.mark_conversation_read' : 'ui.messages.mark_all_read')}</button>` : ''}
             </div>
             <nav class="wx-mailbox-nav topic-tabs" aria-label="${tx('ui.messages.folders')}">
                 ${folders.map(([value, symbol, label]) => `<a class="topic-tab${value === folder ? ' active' : ''}" href="${mailboxUrl(value)}"${value === folder ? ' aria-current="page"' : ''}>${icon(symbol)}${label}</a>`).join('')}
@@ -3311,22 +3311,26 @@ case 'message-read':
         ($('[data-action="message-read"]') || $('.wx-mailbox-nav [aria-current="page"]'))?.focus({preventScroll: true});
     }
     break;
-case 'message-read-all': {
+case 'message-read-all':
+case 'message-read-conversation': {
     const account = state.user?.id;
     const hash = location.hash;
-    const result = await request('/api/messages/read-all', {method: 'PUT', body: {through_id: Number(button.dataset.throughId)}});
+    const body = {through_id: Number(button.dataset.throughId)};
+    const endpoint = a === 'message-read-conversation' ? '/api/messages/conversations/read-all' : '/api/messages/read-all';
+    if (a === 'message-read-conversation') body.participant_id = id;
+    const result = await request(endpoint, {method: 'PUT', body});
     if (state.user?.id !== account) break;
     toast(tr(result.marked ? 'ui.messages.marked_all_read' : 'ui.messages.already_read'));
     const route = routeInfo();
     if (route.name === 'messages') {
-        const sameView = hash === location.hash;
+        const sameView = hash === location.hash && button.isConnected;
         if (sameView && route.query.get('folder') === 'unread' && route.query.has('page')) {
             history.replaceState(null, '', mailboxUrl('unread'));
         }
         const refreshedHash = location.hash;
         await navigate();
         if (sameView && location.hash === refreshedHash) {
-            ($('[data-action="message-read-all"]') || $('.wx-mailbox-nav [aria-current="page"]'))?.focus();
+            ($(`[data-action="${a}"]`) || $('.wx-mailbox-nav [aria-current="page"]'))?.focus();
         }
     }
     break;
