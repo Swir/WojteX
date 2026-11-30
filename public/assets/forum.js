@@ -1507,6 +1507,11 @@ async function loadAdminAssistant(overview, focusCategory = false) {
             nextQuestion.value = assistantQuestionDrafts.get(overview);
             assistantQuestionDrafts.delete(overview);
         }
+        const reviewForm = $('[data-form="assistant-review"]', overview);
+        reviewForm?.elements.topic.addEventListener('change', () => {
+            clearAssistantReview(overview);
+            $('.form-error', reviewForm).textContent = '';
+        });
         if (focusCategory) $('#assistant-category', overview)?.focus({preventScroll: true});
     } catch (error) {
         if (error.status === 401 || error.status === 403) assistantQuestionDrafts.delete(overview);
@@ -1726,26 +1731,35 @@ function selectAssistantTopic(button) {
     if (!select || select.disabled) return;
     const title = button.dataset.name ?? $('strong', button).textContent;
     const id = button.dataset.id;
+    const changed = select.value !== id;
     const current = Array.from(select.options).find(option => option.value === id);
     if (current) current.textContent = title;
     else select.add(new Option(title, id));
     select.value = id;
+    if (changed) select.dispatchEvent(new Event('change'));
     const search = button.closest('.wx-assistant-topic-search');
     if (search) search.open = false;
     select.focus();
 }
 
+function clearAssistantReview(overview) {
+    const result = $('[data-assistant-result]', overview);
+    result.hidden = true;
+    result.replaceChildren();
+    assistantReviews.delete(result);
+    return result;
+}
+
 async function reviewAssistantTopic(form, id) {
     const overview = form.closest('[data-assistant-overview]');
     const status = $('[data-assistant-status]', overview);
-    const result = $('[data-assistant-result]', overview);
+    const result = clearAssistantReview(overview);
     const select = form.elements.topic;
-    result.hidden = true;
     select.disabled = true;
     status.textContent = tr('ui.assistant.analyzing');
     try {
         const data = await request(`/api/admin/assistant/topics/${id}/review`, {method: 'POST'});
-        if (!form.isConnected) return;
+        if (!form.isConnected || Number(select.value) !== id) return;
         const {thread, review} = data;
         const action = Object.hasOwn(assistantActions, review.action) ? assistantActions[review.action] : null;
         assistantReviews.set(result, data);
@@ -1810,11 +1824,19 @@ function confirmAssistantReview(button) {
     const {field, label} = assistantActions[key];
     const action = tr(label);
     confirmModal(action, tr('ui.assistant.confirm', {action, title: data.thread.title}), action, async () => {
+        if (assistantReviews.get(result) !== data) {
+            closeDialog();
+            return;
+        }
+        const confirmation = $('[data-form="confirm"]', dialog);
         await request(`/api/threads/${Number(data.thread.id)}`, {method: 'PATCH', body: {[field]: true}});
-        closeDialog();
-        assistantReviews.delete(result);
-        button.remove();
-        if (result.isConnected) $('h3', result).focus({preventScroll: true});
+        const returnFocus = dialog.open && confirmation?.isConnected;
+        if (returnFocus) closeDialog();
+        if (assistantReviews.get(result) === data) {
+            assistantReviews.delete(result);
+            button.remove();
+            if (returnFocus && result.isConnected) $('h3', result).focus({preventScroll: true});
+        }
         toast(tr('ui.assistant.applied'));
     }, key === 'lock');
 }
