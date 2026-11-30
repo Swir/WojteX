@@ -11,6 +11,7 @@
 - Clear the previous AI review and its moderation controls when another topic is selected.
 - Copy the assistant’s answer with the original question and direct links to cited discussions.
 - Compare replies in public discussions across two consecutive seven-day periods in the assistant dashboard and copied briefing.
+- Check for an opening post and a reply without counting every post in each discussion when building the unanswered queue.
 - Open the full correspondence with one account by choosing the participant’s name on a private message.
 - Start a message to the selected participant from the conversation header, including while searching the conversation.
 - Mark a private conversation as read without clearing unread messages from other participants.
