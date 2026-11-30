@@ -142,6 +142,7 @@ async function loadBootstrap({initial = false} = {}) {
     acceptI18n(state.bootstrap.i18n);state.user=state.bootstrap.user;state.csrf=state.bootstrap.csrf_token||state.csrf;
     if (previousViewer?.id !== state.user?.id || previousViewer?.created_at !== state.user?.created_at) {
         mailboxSearch = null;
+        threadAttachmentFilters = null;
         setUnreadMessages(0, -Infinity);
     }
     if (previousViewer?.id !== state.user?.id || previousViewer?.role !== state.user?.role) {
@@ -262,6 +263,7 @@ async function navigate() {
     const mailboxSearchFocused = route.name === 'messages' && ['mailbox-query', 'mailbox-partner'].includes(focused?.id)
         ? focused.id : null;
     if (route.name !== 'messages' || mailboxSearch?.account !== state.user?.id) mailboxSearch = null;
+    if (route.name !== 'thread' || threadAttachmentFilters?.thread !== route.id) threadAttachmentFilters = null;
     state.route = route;
     state.thread = null;
     state.page = state.threadPage = Number(route.query.get('page')) || 1;
@@ -2547,10 +2549,13 @@ async function loadThreadPostSearch(form, {term, author, sort}, cursor = null) {
 }
 
 let threadAttachmentRequest;
+let threadAttachmentFilters = null;
 
 async function openThreadAttachments() {
     const thread = state.thread?.thread;
     if (!thread || dialog.open) return;
+    const filters = threadAttachmentFilters?.thread === Number(thread.id)
+        ? threadAttachmentFilters : {term: '', kind: '', sort: 'recent'};
     modal(tr('ui.attachment.thread_title'), thread.title, `<form data-form="thread-attachments" data-thread="${Number(thread.id)}">
         <div class="wx-thread-search-controls">
             <label class="field"><span>${tx('ui.attachment.thread_query')}</span><input type="search" name="q" maxlength="150" autocomplete="off"></label>
@@ -2577,7 +2582,11 @@ async function openThreadAttachments() {
         <ul class="wx-thread-attachments" data-thread-attachment-list></ul>
         <button type="button" class="button button-secondary wx-thread-search-more" data-action="thread-attachments-more" hidden>${tx('ui.thread_search.more')}</button>
     </form>`, true, 'paperclip');
-    await loadThreadAttachments($('[data-form="thread-attachments"]', dialog), {term: '', kind: '', sort: 'recent'});
+    const form = $('[data-form="thread-attachments"]', dialog);
+    form.elements.q.value = filters.term;
+    form.elements.kind.value = filters.kind;
+    form.elements.sort.value = filters.sort;
+    await loadThreadAttachments(form, filters);
 }
 
 async function loadThreadAttachments(form, {term, kind, sort}, cursor = null) {
@@ -2589,6 +2598,7 @@ async function loadThreadAttachments(form, {term, kind, sort}, cursor = null) {
     const status = $('[data-thread-attachment-status]', form);
     const more = $('[data-action="thread-attachments-more"]', form);
     if (cursor === null) {
+        threadAttachmentFilters = {thread, term, kind, sort};
         form.dataset.query = term;
         form.dataset.kind = kind;
         form.dataset.sort = sort;
