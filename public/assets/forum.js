@@ -2964,11 +2964,11 @@ async function uploadPostAttachmentQueue(form, refresh = true) {
     const submitButton = $('button[type="submit"]', form);
     const pauseButton = $('[data-pause-attachments]', form);
     const total = queue.length;
-    let pauseRequested = false;
+    let paused = false;
     let sent = 0;
     let summary = '';
     const requestPause = () => {
-        pauseRequested = true;
+        paused = true;
         pauseButton.disabled = true;
         status.textContent = tr('ui.attachment.pausing');
     };
@@ -2979,7 +2979,7 @@ async function uploadPostAttachmentQueue(form, refresh = true) {
     renderPostAttachmentQueue(picker);
     try {
         for (const [index, entry] of [...queue].entries()) {
-            if (pauseRequested || !form.isConnected || !dialog.open) break;
+            if (paused || !form.isConnected || !dialog.open) break;
             pauseButton.hidden = index === total - 1;
             status.textContent = tr('ui.attachment.sending', {current: index + 1, total, name: entry.file.name});
             const body = new FormData();
@@ -2993,12 +2993,17 @@ async function uploadPostAttachmentQueue(form, refresh = true) {
                 picker.dataset.slots = Math.max(0, Number(picker.dataset.slots) - 1);
                 sent++;
             } catch (error) {
-                entry.error = !error.status || error.status >= 500 ? tr('ui.attachment.upload_uncertain') : error.message;
+                const interrupted = !error.status || error.status === 408 || error.status >= 500;
+                entry.error = interrupted ? tr('ui.attachment.upload_uncertain') : error.message;
+                if (interrupted) {
+                    paused = true;
+                    break;
+                }
                 if ([401, 403, 404, 429].includes(error.status)) break;
             }
             renderPostAttachmentQueue(picker);
         }
-        summary = tr(pauseRequested ? 'ui.attachment.paused_result' : 'ui.attachment.upload_result', {sent, total});
+        summary = tr(paused ? 'ui.attachment.paused_result' : 'ui.attachment.upload_result', {sent, total});
         const active = form.isConnected && dialog.open;
         if (active && !queue.length) closeDialog();
         if (sent > 0) toast(summary);
@@ -3011,8 +3016,8 @@ async function uploadPostAttachmentQueue(form, refresh = true) {
         form.dataset.uploading = picker.dataset.uploading = '0';
         renderPostAttachmentQueue(picker, summary);
         submitButton.disabled = !queue.length && Number(picker.dataset.slots) === 0;
-        $('span', submitButton).textContent = tr(pauseRequested ? 'ui.attachment.resume' : 'ui.attachment.upload_files');
-        if (pauseRequested && form.isConnected && dialog.open) submitButton.focus();
+        $('span', submitButton).textContent = tr(paused ? 'ui.attachment.resume' : 'ui.attachment.upload_files');
+        if (paused && form.isConnected && dialog.open) submitButton.focus();
     }
 }
 function previewAttachment(button) {
