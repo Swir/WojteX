@@ -1315,6 +1315,7 @@ async function renderPrivateMessages(route, token) {
     };
     const throughId = Number(result.unread_through_id);
     const markAll = !searching && (folder === 'all' || folder === 'unread') && Number.isSafeInteger(throughId) && throughId > 0;
+    const canWriteInConversation = conversation && !blockedIds.has(conversation.id);
     const noMessages = searching
         ? empty(tr('ui.messages.search_empty'), tr(conversation ? 'ui.messages.conversation_empty_help' : 'ui.messages.search_empty_help'), 'search')
         : folder === 'all' ? empty(tr('ui.messages.empty'), tr('ui.messages.empty_help')) : empty(folderEmpty[folder], '');
@@ -1322,6 +1323,7 @@ async function renderPrivateMessages(route, token) {
         <section class="panel private-message-inbox">
             <div class="discussion-toolbar wx-mailbox-heading">
                 <h2${conversation ? ' tabindex="-1"' : ''}>${conversation ? tx('ui.messages.conversation_with', {name: conversation.name}) : tx('ui.messages.mailbox')}</h2>
+                ${canWriteInConversation ? `<button type="button" class="button button-primary" data-action="message-reply" data-recipient="${Number(conversation.id)}" data-name="${e(conversation.name)}">${icon('message')}${tx('ui.messages.compose')}</button>` : ''}
                 ${markAll ? `<button type="button" class="button button-secondary" data-action="message-read-all" data-through-id="${throughId}">${icon('check-circle')}${tx('ui.messages.mark_all_read')}</button>` : ''}
             </div>
             <nav class="wx-mailbox-nav topic-tabs" aria-label="${tx('ui.messages.folders')}">
@@ -3107,11 +3109,12 @@ function reportMessageModal(id){
         <div class="form-footer"><button type="button" class="button button-ghost" data-action="close-dialog">${tx('ui.common.cancel')}</button><button type="submit" class="button button-primary">${tx('ui.reports.send')}</button></div></form>`,false,'alert');
 }
 
-function replyMessageModal(button, messageId) {
+function replyMessageModal(button) {
+    const messageId = Number(button.dataset.id) || '';
     const recipientId = Number(button.dataset.recipient);
-    const title = button.dataset.outgoing === 'true' ? tr('ui.messages.write_again') : tr('ui.messages.reply');
+    const action = !messageId ? 'ui.messages.compose' : button.dataset.outgoing === 'true' ? 'ui.messages.write_again' : 'ui.messages.reply';
     const recipient = tr('ui.messages.reply_recipient', {name: button.dataset.name, id: recipientId});
-    modal(title, recipient, `<form data-form="private-message-reply" data-id="${messageId}">
+    modal(tr(action), recipient, `<form data-form="private-message-reply" data-id="${messageId}">
         <div class="form-error" role="alert"></div>
         <input type="hidden" name="recipient_id" value="${recipientId}">
         ${privateMessageBodyField()}
@@ -3268,7 +3271,7 @@ case 'message-unblock':confirmModal(tr('ui.messages.unblock_title'),tr('ui.messa
     closeDialog();await navigate();toast(tr('ui.messages.unblocked_notice'));
 },false);break;
 case 'message-report':reportMessageModal(id);break;
-case 'message-reply':replyMessageModal(button, id);break;
+case 'message-reply':replyMessageModal(button);break;
 case 'mailbox-conversation':
     button.focus({preventScroll: true});
     await updateMailboxSearch({conversation: {id, name: button.dataset.name}, showAll: true});
@@ -3543,7 +3546,9 @@ case 'private-message-reply': {
             if (state.user?.id === account && state.route?.name === 'messages' && location.hash === mailbox) {
                 await navigate();
                 if (location.hash === mailbox) {
-                    const source = $(`[data-action="message-reply"][data-id="${Number(form.dataset.id)}"]`);
+                    const source = form.dataset.id
+                        ? $(`[data-action="message-reply"][data-id="${Number(form.dataset.id)}"]`)
+                        : $(`.wx-mailbox-heading [data-action="message-reply"][data-recipient="${Number(values.recipient_id)}"]`);
                     (source || $('.wx-mailbox-nav [aria-current="page"]'))?.focus();
                 }
             }
