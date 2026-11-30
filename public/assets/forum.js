@@ -275,7 +275,7 @@ async function navigate() {
     view.setAttribute('aria-busy', 'true');
     content.innerHTML = loading();
     if (quickSearchDialog.open) quickSearchDialog.close();
-    if (dialog.open && $('[data-form="thread-post-search"], [data-form="thread-attachments"], [data-form="post-jump"]', dialog)) closeDialog();
+    if (dialog.open && $('[data-form="thread-post-search"], [data-form="thread-attachments"], [data-form="post-jump"], [data-attachment-gallery]', dialog)) closeDialog();
     $('#workspace-grid').classList.toggle('chat-view', route.name === 'chat');
     try {
         if ((route.name === 'following' || unreadJump) && pendingRead) {
@@ -2945,14 +2945,41 @@ async function uploadPostAttachmentQueue(form, refresh = true) {
         if (pauseRequested && form.isConnected && dialog.open) submitButton.focus();
     }
 }
-function previewAttachment(button, id) {
-    const name = button.dataset.name;
-    modal(tr('ui.attachment.preview'), name, `<div class="wx-attachment-preview">
-        <p data-image-status role="status">${tx('ui.attachment.image_loading')}</p>
-        <img alt="${e(name)}" hidden>
-        <div class="form-footer"><a class="button button-secondary" href="/attachments/${id}">${icon('download')}${tx('ui.attachment.download')}</a></div>
+function previewAttachment(button) {
+    const controls = $$('[data-action="preview-attachment"]', button.closest('.attachments'));
+    const images = controls.map(control => ({id: Number(control.dataset.id), name: control.dataset.name}));
+    let current = controls.indexOf(button);
+    const multiple = images.length > 1;
+    modal(tr('ui.attachment.preview'), multiple ? '' : images[current].name, `<div class="wx-attachment-preview" data-attachment-gallery>
+        ${multiple ? `<div class="wx-attachment-gallery-controls">
+            <p data-gallery-position role="status"></p>
+            <button type="button" class="button button-secondary" data-gallery-step="-1">${icon('arrow-left')}${tx('ui.attachment.previous_image')}</button>
+            <button type="button" class="button button-secondary" data-gallery-step="1">${icon('arrow-right')}${tx('ui.attachment.next_image')}</button>
+        </div>` : ''}
+        <div data-gallery-image></div>
+        <div class="form-footer"><a class="button button-secondary" data-gallery-download href="/attachments/${images[current].id}">${icon('download')}${tx('ui.attachment.download')}</a></div>
     </div>`, true, 'eye');
-    loadAttachmentPreview($('.wx-attachment-preview', dialog), id);
+    const gallery = $('[data-attachment-gallery]', dialog);
+    const stage = $('[data-gallery-image]', gallery);
+    const position = $('[data-gallery-position]', gallery);
+    const download = $('[data-gallery-download]', gallery);
+    function showImage() {
+        const {id, name} = images[current];
+        if (position) position.textContent = tr('ui.attachment.image_position', {
+            current: count(current + 1), total: count(images.length), name,
+        });
+        download.href = `/attachments/${id}`;
+        stage.innerHTML = `<p data-image-status role="status">${tx('ui.attachment.image_loading')}</p>
+            <img alt="${e(name)}" hidden>`;
+        loadAttachmentPreview(stage, id);
+    }
+    for (const control of $$('[data-gallery-step]', gallery)) {
+        control.addEventListener('click', () => {
+            current = (current + Number(control.dataset.galleryStep) + images.length) % images.length;
+            showImage();
+        });
+    }
+    showImage();
 }
 
 function loadAttachmentPreview(preview, id) {
@@ -3367,7 +3394,7 @@ case 'focus-reply':if(ensureAuth())focusReplyEditor($('#reply-panel textarea'));
 case 'edit-post':editPostModal(id);break;
 case 'refresh-edit-source':await refreshEditSource(button);break;
 case 'attach-post':attachmentModal(id);break;
-case 'preview-attachment':previewAttachment(button,id);break;
+case 'preview-attachment':previewAttachment(button);break;
 case 'remove-post-attachment': {
     const picker = button.closest('.wx-attachment-picker');
     const queue = postAttachmentQueue(picker);
@@ -3834,6 +3861,16 @@ dialog.addEventListener('click',event=>{if(event.target===dialog){const r=dialog
 document.addEventListener('keydown', event => {
     if (event.defaultPrevented || event.isComposing) return;
     if (handleSidebarKeys(event) || handleAdminTabKeys(event)) return;
+    if (dialog.open && !event.altKey && !event.ctrlKey && !event.metaKey && !event.shiftKey
+        && (event.key === 'ArrowLeft' || event.key === 'ArrowRight')) {
+        const step = event.key === 'ArrowLeft' ? -1 : 1;
+        const control = $(`[data-attachment-gallery] [data-gallery-step="${step}"]`, dialog);
+        if (control) {
+            event.preventDefault();
+            control.click();
+            return;
+        }
+    }
     const key = event.key.toLowerCase();
     if (event.ctrlKey !== event.metaKey && !event.altKey && !event.shiftKey && event.target.matches('.editor textarea')) {
         if (key === 'enter') {
