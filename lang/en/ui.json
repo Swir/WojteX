@@ -808,6 +808,7 @@
   "ui.messages.conversation_empty_help": "Change the search phrase or folder.",
   "ui.messages.search_submit": "Search",
   "ui.messages.search_clear": "Clear search",
+  "ui.messages.clear_phrase": "Clear phrase",
   "ui.messages.search_empty": "No matching messages",
   "ui.messages.search_empty_help": "Try a different phrase, participant name, or folder.",
   "ui.messages.folders": "Mailbox filters",

@@ -808,6 +808,7 @@
   "ui.messages.conversation_empty_help": "Zmień frazę lub folder.",
   "ui.messages.search_submit": "Szukaj",
   "ui.messages.search_clear": "Wyczyść wyszukiwanie",
+  "ui.messages.clear_phrase": "Wyczyść frazę",
   "ui.messages.search_empty": "Brak pasujących wiadomości",
   "ui.messages.search_empty_help": "Zmień frazę, nazwę rozmówcy lub folder.",
   "ui.messages.folders": "Filtry skrzynki wiadomości",
