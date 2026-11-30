@@ -2,7 +2,7 @@
 
 Wejdź w **Administracja → Asystent AI**. Zakładka pokazuje publiczne tematy najdłużej czekające na odpowiedź oraz niedawno aktywne dyskusje. Przy skonfigurowanym modelu wybierz **Szukaj tematu po tytule**, aby znaleźć też starszy wątek. Z menu moderacji publicznego wątku możesz otworzyć Asystenta z wybranym tematem.
 
-Wybierz **Publiczny dział** i kliknij **Zastosuj filtr**, aby ograniczyć liczniki, kolejki, wyszukiwanie po tytule, raport i odpowiedzi AI do tego działu. Zestawienie obejmuje wątki należące bezpośrednio do wybranego działu. Kopiowany raport i odpowiedź zawierają nazwę wybranego działu.
+Wybierz **Publiczny dział** i kliknij **Zastosuj filtr**, aby ograniczyć liczniki, kolejki, wyszukiwanie po tytule, raport i odpowiedzi AI do tego działu. Zestawienie obejmuje wątki należące bezpośrednio do wybranego działu. Przy zmianie filtra tekst pytania pozostaje w edytorze, więc możesz zadać je ponownie dla nowego działu. Kopiowany raport i odpowiedź zawierają nazwę wybranego działu.
 
 **Przegląd publicznego forum** porównuje liczbę nowych tematów i odpowiedzi z ostatnich siedmiu dni z poprzednimi siedmioma dniami. Pokazuje też bieżącą liczbę otwartych tematów bez odpowiedzi. Licznik odpowiedzi uwzględnia wszystkie wpisy po wpisie otwierającym wątek, także w starszych dyskusjach. Przycisk **Przygotuj raport AI** wysyła te liczby oraz identyfikatory, tytuły i daty założenia maksymalnie ośmiu najstarszych tematów z kolejki. Raport może wskazać do trzech tematów do sprawdzenia wraz z uzasadnieniem. Kliknij tytuł w raporcie, aby wybrać dyskusję do analizy.
 
