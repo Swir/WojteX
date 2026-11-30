@@ -614,6 +614,7 @@
   "ui.assistant.analyze": "Analyze discussion",
   "ui.assistant.choose_review": "Select for review",
   "ui.assistant.choose_review_label": "Select for review · :name",
+  "ui.assistant.queue_end": "You reached the end of the queue.",
   "ui.assistant.analyzing": "The model is reviewing the discussion…",
   "ui.assistant.unanswered": "Longest waiting for a reply",
   "ui.assistant.recent": "Recently active discussions",

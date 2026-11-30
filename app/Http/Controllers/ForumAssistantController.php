@@ -16,6 +16,7 @@ final class ForumAssistantController extends Controller
 {
     private const SAMPLE_CHARACTERS = 720;
     private const CATEGORY_RULE = 'nullable|integer|min:1';
+    private const QUEUE_SIZE = 8;
 
     public function index(Request $request, ForumAssistant $assistant)
     {
@@ -36,9 +37,31 @@ final class ForumAssistantController extends Controller
             'categories' => $categories,
             'metrics' => $snapshot['metrics'],
             'unanswered' => $snapshot['unanswered'],
+            'next_unanswered' => $snapshot['next_unanswered'],
             'recent' => $this->recentTopics($topics),
             'selected' => $selected ? $this->threadData($selected) : null,
         ])->header('Cache-Control', 'private, no-store');
+    }
+
+    public function moreUnanswered(Request $request)
+    {
+        $data = $request->validate([
+            'category_id' => self::CATEGORY_RULE,
+            'after_id' => 'required|integer|min:1',
+            'after_at' => 'nullable|date_format:Y-m-d H:i:s,Y-m-d H:i:s.u,Y-m-d',
+        ]);
+        $categoryId = isset($data['category_id']) ? (int) $data['category_id'] : null;
+        $topics = $this->unansweredTopics($this->publicTopics($categoryId));
+        $afterAt = $data['after_at'] ?? null;
+        // Compare the supplied boundary even if that discussion disappeared or got a reply.
+        $topics->where(static function (Builder $later) use ($afterAt, $data): void {
+            if ($afterAt === null) $later->whereNotNull('t.created_at');
+            else $later->where('t.created_at', '>', $afterAt);
+            $later->orWhere(static fn (Builder $sameTime) => $sameTime
+                ->where('t.created_at', $afterAt)->where('t.id', '>', $data['after_id']));
+        });
+
+        return response()->json($this->unansweredPage($topics))->header('Cache-Control', 'private, no-store');
     }
 
     public function briefing(Request $request, ForumAssistant $assistant)
@@ -209,6 +232,7 @@ final class ForumAssistantController extends Controller
                 ->whereColumn('opening_post.thread_id', 'reply.thread_id')
                 ->whereColumn('opening_post.id', '<', 'reply.id'));
         [$recentReplies, $previousReplies] = $this->activityCounts($replies, 'reply.created_at', $now);
+        $queue = $this->unansweredPage(clone $unanswered);
 
         return [
             'metrics' => [
@@ -218,8 +242,22 @@ final class ForumAssistantController extends Controller
                 'replies_previous_7d' => $previousReplies,
                 'open_unanswered' => $unanswered->count(),
             ],
-            'unanswered' => $unanswered->orderBy('t.created_at')->orderBy('t.id')->limit(8)->get()
-                ->map($this->threadData(...))->all(),
+            'unanswered' => $queue['data'],
+            'next_unanswered' => $queue['next'],
+        ];
+    }
+
+    private function unansweredPage(Builder $topics): array
+    {
+        $rows = $topics->orderByRaw('CASE WHEN t.created_at IS NULL THEN 0 ELSE 1 END')
+            ->orderBy('t.created_at')->orderBy('t.id')->limit(self::QUEUE_SIZE + 1)->get();
+        $hasMore = $rows->count() > self::QUEUE_SIZE;
+        $page = $rows->take(self::QUEUE_SIZE);
+        $last = $page->last();
+
+        return [
+            'data' => $page->map($this->threadData(...))->all(),
+            'next' => $hasMore ? ['id' => (int) $last->id, 'created_at' => $last->created_at] : null,
         ];
     }
 
