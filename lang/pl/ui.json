@@ -473,6 +473,7 @@
   "ui.attachment.thread_kind": "Typ pliku",
   "ui.attachment.thread_sort": "Kolejność plików",
   "ui.attachment.thread_sort_recent": "Najnowsze najpierw",
+  "ui.attachment.thread_sort_oldest": "Najstarsze najpierw",
   "ui.attachment.thread_sort_largest": "Największe najpierw",
   "ui.attachment.thread_clear": "Wyczyść filtry",
   "ui.attachment.thread_all_files": "Wszystkie pliki",

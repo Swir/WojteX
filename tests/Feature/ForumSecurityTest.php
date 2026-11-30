@@ -1310,7 +1310,17 @@ class ForumSecurityTest extends TestCase
         $this->assertStringContainsString('no-store', $page->headers->get('Cache-Control'));
         $this->assertSame(array_reverse(array_slice($ordered, 1)), array_column($page->json('data'), 'id'));
 
-        $attach($replies[3], 'new-after-first-page.txt');
+        $oldestUrl = $url.'?sort=oldest&q=plan';
+        $oldestPage = $this->getJson($oldestUrl)->assertOk()->assertJsonCount(12, 'data')
+            ->assertJsonPath('next_before', $ordered[11])->assertJsonMissingPath('next_before_size');
+        $this->assertSame(array_slice($ordered, 0, 12), array_column($oldestPage->json('data'), 'id'));
+        $new = $attach($replies[3], 'plan-new-after-first-page.txt');
+        $oldestTail = $this->getJson($oldestUrl.'&before='.$ordered[11])->assertOk()->assertJsonPath('next_before', null);
+        $this->assertSame([$ordered[12], $new], array_column($oldestTail->json('data'), 'id'));
+        $this->getJson($oldestUrl.'&kind=other')->assertOk()->assertJsonCount(12, 'data')
+            ->assertJsonPath('data.0.id', $ordered[1])->assertJsonPath('next_before', $ordered[12]);
+        $this->getJson($oldestUrl.'&before='.$ordered[11].'&before_size=21')
+            ->assertUnprocessable()->assertJsonValidationErrors('before_size');
         $this->getJson($url.'?before='.$ordered[1])->assertOk()->assertExactJson([
             'data' => [['id' => $matching, 'post_id' => $first, 'name' => 'plan%_v1.png', 'size' => 21, 'previewable' => true]],
             'next_before' => null,
