@@ -2605,6 +2605,8 @@ async function loadThreadAttachments(form, {term, kind, sort}, cursor = null) {
         $('[data-action="thread-attachments-clear"]', form).hidden = !term && !kind;
         list.replaceChildren();
         more.hidden = true;
+        more.dataset.before = '';
+        more.dataset.beforeSize = '';
     }
     status.textContent = tr('ui.attachment.thread_loading');
     const active = () => !controller.signal.aborted && form.isConnected && dialog.open;
@@ -2638,11 +2640,16 @@ async function loadThreadAttachments(form, {term, kind, sort}, cursor = null) {
         status.textContent = shown ? tr('ui.attachment.thread_shown', {count: count(shown)})
             : tr(kind ? 'ui.attachment.thread_no_filter_match' : term ? 'ui.attachment.thread_no_match' : 'ui.attachment.thread_empty');
         more.hidden = !result.next_before;
+        more.textContent = tr('ui.thread_search.more');
         more.dataset.before = result.next_before || '';
         more.dataset.beforeSize = result.next_before_size ?? '';
         if (cursor !== null) ($('a', list.children[previous] || list) || form.elements.q).focus();
     } catch (err) {
-        if (active()) status.textContent = err.message;
+        if (active()) {
+            status.textContent = err.message;
+            more.textContent = tr('ui.common.retry');
+            more.hidden = false;
+        }
     } finally {
         if (threadAttachmentRequest === controller) threadAttachmentRequest = null;
     }
@@ -3398,8 +3405,9 @@ case 'thread-attachments-clear': {
 }
 case 'thread-attachments-more': {
     const form = button.form;
-    await loadThreadAttachments(form, {term: form.dataset.query, kind: form.dataset.kind, sort: form.dataset.sort},
-        {id: Number(button.dataset.before), size: Number(button.dataset.beforeSize)});
+    const cursor = button.dataset.before ? {id: Number(button.dataset.before), size: Number(button.dataset.beforeSize)} : null;
+    await loadThreadAttachments(form, {term: form.dataset.query, kind: form.dataset.kind, sort: form.dataset.sort}, cursor);
+    if (cursor === null && form.isConnected && dialog.open) form.elements.q.focus({preventScroll: true});
     break;
 }
 case 'thread-attachment-post':

@@ -38,6 +38,7 @@
 - Sort a discussion's attachment list by file size while keeping the name and file type filters.
 - Browse a discussion’s attachments from the oldest upload while keeping the name and file type filters.
 - Reopen the attachment list in the same discussion with its last applied filters and sort order.
+- Retry a failed page of the attachment list while keeping the existing results, filters and order.
 - Highlight matching text in private message search results across mailbox folders and pages.
 - Filter administrator account searches by active or blocked status, including accounts outside the latest 100.
 - Open a table of contents and jump to a section in posts with at least three headings.
