@@ -3,6 +3,7 @@
 ## Unreleased
 
 - Edit an assistant reply draft before copying it or adding it to the discussion editor. Restore the generated text with one click.
+- Move a queued attachment to the front before sending or resuming the upload.
 
 ## 0.1.0-beta.3 — 2026-12-01
 
