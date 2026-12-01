@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Edit an assistant reply draft before copying it or adding it to the discussion editor. Restore the generated text with one click.
+
 ## 0.1.0-beta.3 — 2026-12-01
 
 - When the assistant reviews a selected post, optionally include a direct link to that post in the reply draft.
