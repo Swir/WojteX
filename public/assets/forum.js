@@ -2657,6 +2657,11 @@ async function openThreadAttachments() {
             </div>
         </div>
         <p class="wx-search-status" data-thread-attachment-status role="status"></p>
+        <button type="button" class="button button-ghost wx-thread-search-more" data-action="copy-attachment-list" hidden>${icon('link')}${tx('ui.attachment.thread_copy_links')}</button>
+        <div data-thread-attachment-copy-field hidden>
+            <label class="field wx-attachment-copy-field"><span>${tx('ui.attachment.thread_link_addresses')}</span><textarea readonly rows="4"></textarea></label>
+        </div>
+        <p class="wx-attachment-copy-status" data-thread-attachment-copy-status role="status"></p>
         <ul class="wx-thread-attachments" data-thread-attachment-list></ul>
         <button type="button" class="button button-secondary wx-thread-search-more" data-action="thread-attachments-more" hidden>${tx('ui.thread_search.more')}</button>
     </form>`, true, 'paperclip');
@@ -2665,6 +2670,34 @@ async function openThreadAttachments() {
     form.elements.kind.value = filters.kind;
     form.elements.sort.value = filters.sort;
     await loadThreadAttachments(form, filters);
+}
+
+function refreshThreadAttachmentCopy(form, hasFiles) {
+    $('[data-action="copy-attachment-list"]', form).hidden = !hasFiles;
+    $('[data-thread-attachment-copy-field]', form).hidden = true;
+    $('[data-thread-attachment-copy-status]', form).textContent = '';
+}
+
+async function copyThreadAttachmentLinks(button) {
+    const form = button.form;
+    const list = $('[data-thread-attachment-list]', form);
+    const first = list.firstElementChild;
+    const total = list.children.length;
+    if (!total) return;
+    const value = $$('a.attachment', list).map(link => link.href).join('\n');
+    const copied = await writeClipboardText(value);
+    if (!form.isConnected || !dialog.open || list.firstElementChild !== first || list.children.length !== total) return;
+    const fallback = $('[data-thread-attachment-copy-field]', form);
+    if (copied && fallback.contains(document.activeElement)) button.focus();
+    fallback.hidden = copied;
+    $('[data-thread-attachment-copy-status]', form).textContent = tr(copied
+        ? 'ui.attachment.thread_links_copied' : 'ui.attachment.thread_links_selected');
+    if (!copied) {
+        const field = $('textarea', fallback);
+        field.value = value;
+        field.focus();
+        field.select();
+    }
 }
 
 async function loadThreadAttachments(form, {term, kind, sort}, cursor = null) {
@@ -2682,6 +2715,7 @@ async function loadThreadAttachments(form, {term, kind, sort}, cursor = null) {
         form.dataset.sort = sort;
         $('[data-action="thread-attachments-clear"]', form).hidden = !term && !kind;
         list.replaceChildren();
+        refreshThreadAttachmentCopy(form, false);
         more.hidden = true;
         more.dataset.before = '';
         more.dataset.beforeSize = '';
@@ -2715,6 +2749,7 @@ async function loadThreadAttachments(form, {term, kind, sort}, cursor = null) {
             </details>` : ''}
         </li>`).join(''));
         const shown = list.children.length;
+        if (shown !== previous) refreshThreadAttachmentCopy(form, shown > 0);
         status.textContent = shown ? tr('ui.attachment.thread_shown', {count: count(shown)})
             : tr(kind ? 'ui.attachment.thread_no_filter_match' : term ? 'ui.attachment.thread_no_match' : 'ui.attachment.thread_empty');
         more.hidden = !result.next_before;
@@ -3490,6 +3525,7 @@ case 'thread-post-search-more': {
 }
 case 'thread-attachments':await openThreadAttachments();break;
 case 'copy-attachment':await copyAttachmentLink(button);break;
+case 'copy-attachment-list':await copyThreadAttachmentLinks(button);break;
 case 'thread-attachments-clear': {
     const form = button.form;
     form.elements.q.value = '';
