@@ -1560,6 +1560,7 @@ async function loadAdminAssistant(overview, focusCategory = false) {
                     <select name="topic">${[...topics.values()].map(topic => `<option value="${Number(topic.id)}"${topic.id === data.selected?.id ? ' selected' : ''}>${e(topic.title)}</option>`).join('')}</select>
                 </label>
                 <button class="button button-primary" type="submit">${icon('spark')}${tx('ui.assistant.analyze')}</button>
+                <button type="button" class="button button-ghost" data-action="assistant-clear-review-post" hidden>${tx('ui.assistant.choose_whole_topic')}</button>
                 <div class="form-error" role="alert"></div>
             </form>
             <p class="wx-assistant-help" data-assistant-review-target role="status"></p>
@@ -1851,6 +1852,7 @@ function selectAssistantTopic(button) {
 
 function setAssistantReviewPost(form, postId = '') {
     form.dataset.postId = postId;
+    $('[data-action="assistant-clear-review-post"]', form).hidden = !postId;
     $('[data-assistant-review-target]', form.closest('[data-assistant-overview]')).textContent =
         postId ? tr('ui.assistant.include_linked_post') : '';
 }
@@ -1868,8 +1870,10 @@ async function reviewAssistantTopic(form, id) {
     const status = $('[data-assistant-status]', overview);
     const result = clearAssistantReview(overview);
     const select = form.elements.topic;
+    const wholeTopic = $('[data-action="assistant-clear-review-post"]', form);
     const postId = Number(form.dataset.postId) || null;
     select.disabled = true;
+    wholeTopic.disabled = true;
     status.textContent = tr('ui.assistant.analyzing');
     try {
         const data = await request(`/api/admin/assistant/topics/${id}/review`, {method: 'POST', body: {post_id: postId}});
@@ -1903,6 +1907,7 @@ async function reviewAssistantTopic(form, id) {
         if (form.isConnected) throw error;
     } finally {
         select.disabled = false;
+        wholeTopic.disabled = false;
         status.textContent = '';
     }
 }
@@ -3708,6 +3713,19 @@ case 'assistant-copy-briefing':await copyAssistantBriefing(button);break;
 case 'assistant-copy-answer':await copyAssistantAnswer(button);break;
 case 'assistant-model-check':await checkAssistantModel(button);break;
 case 'assistant-topic-select':selectAssistantTopic(button);break;
+case 'assistant-clear-review-post': {
+    const select = button.form.elements.topic;
+    if (select.disabled) break;
+    select.dispatchEvent(new Event('change'));
+    const {query} = state.route;
+    if (query.has('assistant_post')) {
+        query.delete('assistant_post');
+        query.set('assistant_topic', select.value);
+        history.replaceState(history.state, '', '#/admin?' + query);
+    }
+    select.focus();
+    break;
+}
 case 'assistant-apply':confirmAssistantReview(button);break;
 case 'assistant-use-draft':await useAssistantDraft(button, id);break;
 case 'assistant-copy': {

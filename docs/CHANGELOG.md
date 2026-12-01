@@ -12,6 +12,7 @@
 - Find the exact topic for assistant review by pasting a link to a discussion or a post.
 - Include the linked public post in the assistant’s review even if it is older than the usual sample.
 - Open the assistant with a public post preselected from its post actions.
+- Switch a focused post review to the standard topic sample without selecting the discussion again.
 - Clear the previous AI review and its moderation controls when another topic is selected.
 - Copy the assistant’s answer with the original question and direct links to cited discussions.
 - Compare replies in public discussions across two consecutive seven-day periods in the assistant dashboard and copied briefing.

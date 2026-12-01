@@ -14,7 +14,7 @@ W sekcji **Zapytaj o forum** możesz zapytać własnymi słowami lub wstawić go
 
 Przycisk **Kopiuj odpowiedź** kopiuje pytanie, odpowiedź i bezpośrednie linki do przywołanych dyskusji. Przy zablokowanym schowku WojteX zaznaczy tekst do skopiowania ręcznie.
 
-Po podłączeniu lokalnego modelu przycisk **Przeanalizuj** prosi o streszczenie, uzasadnienie i opcjonalny szkic odpowiedzi. Model otrzymuje pierwszy wpis i maksymalnie pięć odpowiedzi, do 720 znaków z każdego wpisu. Próbka zwykle obejmuje najnowsze odpowiedzi. Jeśli wybierzesz wątek przez link do starszego wpisu, ten wpis zajmie miejsce jednej z najnowszych odpowiedzi. W sekcji **Fragmenty użyte w analizie** możesz zobaczyć przekazany tekst i otworzyć każdy wpis źródłowy. Przycisk **Użyj w odpowiedzi** dopisuje tekst do szkicu w tej przeglądarce i otwiera edytor. Tekst można też skopiować.
+Po podłączeniu lokalnego modelu przycisk **Przeanalizuj** prosi o streszczenie, uzasadnienie i opcjonalny szkic odpowiedzi. Model otrzymuje pierwszy wpis i maksymalnie pięć odpowiedzi, do 720 znaków z każdego wpisu. Próbka zwykle obejmuje najnowsze odpowiedzi. Jeśli wybierzesz wątek przez link do starszego wpisu, ten wpis zajmie miejsce jednej z najnowszych odpowiedzi. Kliknij **Wybierz cały wątek**, aby wrócić do standardowej próbki. W sekcji **Fragmenty użyte w analizie** możesz zobaczyć przekazany tekst i otworzyć każdy wpis źródłowy. Przycisk **Użyj w odpowiedzi** dopisuje tekst do szkicu w tej przeglądarce i otwiera edytor. Tekst można też skopiować.
 
 Jeśli Asystent proponuje przypięcie lub zamknięcie wątku, administrator może obejrzeć źródłową dyskusję i zatwierdzić zmianę. WojteX wykonuje zatwierdzoną zmianę przez standardową moderację i zapisuje ją w historii działań.
 
