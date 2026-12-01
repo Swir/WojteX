@@ -471,6 +471,7 @@
   "ui.attachment.thread_title": "Pliki w dyskusji",
   "ui.attachment.thread_query": "Nazwa pliku",
   "ui.attachment.thread_kind": "Typ pliku",
+  "ui.attachment.thread_author": "Autor wpisu",
   "ui.attachment.thread_sort": "Kolejność plików",
   "ui.attachment.thread_sort_recent": "Najnowsze najpierw",
   "ui.attachment.thread_sort_oldest": "Najstarsze najpierw",

@@ -2703,10 +2703,11 @@ async function openThreadAttachments() {
     const thread = state.thread?.thread;
     if (!thread || dialog.open) return;
     const filters = threadAttachmentFilters?.thread === Number(thread.id)
-        ? threadAttachmentFilters : {term: '', kind: '', sort: 'recent'};
+        ? threadAttachmentFilters : {term: '', author: '', kind: '', sort: 'recent'};
     modal(tr('ui.attachment.thread_title'), thread.title, `<form data-form="thread-attachments" data-thread="${Number(thread.id)}">
         <div class="wx-thread-search-controls">
             <label class="field"><span>${tx('ui.attachment.thread_query')}</span><input type="search" name="q" maxlength="150" autocomplete="off"></label>
+            <label class="field"><span>${tx('ui.attachment.thread_author')}</span><input type="search" name="author" minlength="2" maxlength="50" autocomplete="off"></label>
             <label class="field"><span>${tx('ui.attachment.thread_kind')}</span>
                 <select name="kind">
                     <option value="">${tx('ui.attachment.thread_all_files')}</option>
@@ -2737,6 +2738,7 @@ async function openThreadAttachments() {
     </form>`, true, 'paperclip');
     const form = $('[data-form="thread-attachments"]', dialog);
     form.elements.q.value = filters.term;
+    form.elements.author.value = filters.author;
     form.elements.kind.value = filters.kind;
     form.elements.sort.value = filters.sort;
     await loadThreadAttachments(form, filters);
@@ -2770,7 +2772,7 @@ async function copyThreadAttachmentLinks(button) {
     }
 }
 
-async function loadThreadAttachments(form, {term, kind, sort}, cursor = null) {
+async function loadThreadAttachments(form, {term, author, kind, sort}, cursor = null) {
     threadAttachmentRequest?.abort();
     const controller = new AbortController();
     threadAttachmentRequest = controller;
@@ -2779,11 +2781,12 @@ async function loadThreadAttachments(form, {term, kind, sort}, cursor = null) {
     const status = $('[data-thread-attachment-status]', form);
     const more = $('[data-action="thread-attachments-more"]', form);
     if (cursor === null) {
-        threadAttachmentFilters = {thread, term, kind, sort};
+        threadAttachmentFilters = {thread, term, author, kind, sort};
         form.dataset.query = term;
+        form.dataset.author = author;
         form.dataset.kind = kind;
         form.dataset.sort = sort;
-        $('[data-action="thread-attachments-clear"]', form).hidden = !term && !kind;
+        $('[data-action="thread-attachments-clear"]', form).hidden = !term && !author && !kind;
         list.replaceChildren();
         refreshThreadAttachmentCopy(form, false);
         more.hidden = true;
@@ -2795,6 +2798,7 @@ async function loadThreadAttachments(form, {term, kind, sort}, cursor = null) {
     try {
         const query = new URLSearchParams();
         if (term) query.set('q', term);
+        if (author) query.set('author', author);
         if (kind) query.set('kind', kind);
         if (sort !== 'recent') query.set('sort', sort);
         if (cursor !== null) {
@@ -2821,7 +2825,7 @@ async function loadThreadAttachments(form, {term, kind, sort}, cursor = null) {
         const shown = list.children.length;
         if (shown !== previous) refreshThreadAttachmentCopy(form, shown > 0);
         status.textContent = shown ? tr('ui.attachment.thread_shown', {count: count(shown)})
-            : tr(kind ? 'ui.attachment.thread_no_filter_match' : term ? 'ui.attachment.thread_no_match' : 'ui.attachment.thread_empty');
+            : tr(kind || author ? 'ui.attachment.thread_no_filter_match' : term ? 'ui.attachment.thread_no_match' : 'ui.attachment.thread_empty');
         more.hidden = !result.next_before;
         more.textContent = tr('ui.thread_search.more');
         more.dataset.before = result.next_before || '';
@@ -3653,15 +3657,18 @@ case 'copy-attachment-list':await copyThreadAttachmentLinks(button);break;
 case 'thread-attachments-clear': {
     const form = button.form;
     form.elements.q.value = '';
+    form.elements.author.value = '';
     form.elements.kind.value = '';
     form.elements.q.focus({preventScroll: true});
-    await loadThreadAttachments(form, {term: '', kind: '', sort: form.elements.sort.value});
+    await loadThreadAttachments(form, {term: '', author: '', kind: '', sort: form.elements.sort.value});
     break;
 }
 case 'thread-attachments-more': {
     const form = button.form;
     const cursor = button.dataset.before ? {id: Number(button.dataset.before), size: Number(button.dataset.beforeSize)} : null;
-    await loadThreadAttachments(form, {term: form.dataset.query, kind: form.dataset.kind, sort: form.dataset.sort}, cursor);
+    await loadThreadAttachments(form, {
+        term: form.dataset.query, author: form.dataset.author, kind: form.dataset.kind, sort: form.dataset.sort,
+    }, cursor);
     if (cursor === null && form.isConnected && dialog.open) form.elements.q.focus({preventScroll: true});
     break;
 }
@@ -4011,7 +4018,7 @@ case 'assistant-review':
     await reviewAssistantTopic(form, Number(values.topic));
     break;
 case 'thread-attachments':
-    await loadThreadAttachments(form, {term: values.q.trim(), kind: values.kind, sort: values.sort});
+    await loadThreadAttachments(form, {term: values.q.trim(), author: values.author.trim(), kind: values.kind, sort: values.sort});
     break;
 case 'page-jump': {
     const page = form.elements.page;
