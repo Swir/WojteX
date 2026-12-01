@@ -2966,6 +2966,7 @@ function postAttachmentPicker(name, required = false, slots = maxPostAttachments
             ${required ? '' : `<small>${tx('ui.drafts.file_help')}</small>`}
         </label>
         <p class="wx-attachment-status" data-attachment-status role="status">${tx('ui.attachment.slots', {count: slots})}</p>
+        ${required ? '<p class="wx-attachment-status" data-upload-queue-summary hidden></p>' : ''}
         <div class="wx-attachment-actions">
             <button type="button" class="button button-small button-secondary" data-action="remove-invalid-attachments" hidden>${tx('ui.attachment.remove_invalid_files')}</button>
         </div>
@@ -2980,11 +2981,11 @@ function postAttachmentQueue(picker) {
     return postAttachmentQueues.get(picker);
 }
 
-function attachmentSelectionLabel(file) {
-    const [unit, divisor] = file.size >= 1024 * 1024 ? ['MiB', 1024 * 1024]
-        : file.size >= 1024 ? ['KiB', 1024] : ['B', 1];
-    const amount = new Intl.NumberFormat(activeLocale(), {maximumFractionDigits: 1}).format(file.size / divisor);
-    return tr('ui.attachment.selection', {name: file.name, size: `${amount} ${unit}`});
+function formatQueuedAttachmentSize(bytes) {
+    const [unit, divisor] = bytes >= 1024 * 1024 ? ['MiB', 1024 * 1024]
+        : bytes >= 1024 ? ['KiB', 1024] : ['B', 1];
+    const amount = new Intl.NumberFormat(activeLocale(), {maximumFractionDigits: 1}).format(bytes / divisor);
+    return `${amount} ${unit}`;
 }
 
 function renderPostAttachmentQueue(picker, statusMessage = '') {
@@ -2993,10 +2994,22 @@ function renderPostAttachmentQueue(picker, statusMessage = '') {
     const uploading = picker.dataset.uploading === '1';
     const input = $('[data-post-attachment]', picker);
     const slots = Number(picker.dataset.slots);
+    const queueSummary = queue.length ? tr('ui.attachment.queue_summary', {
+        files: counted(queue.length, 'files'),
+        size: formatQueuedAttachmentSize(queue.reduce((total, entry) => total + entry.file.size, 0)),
+    }) : '';
+    const composer = picker.closest('.composer-attachment');
+    if (composer) {
+        $('[data-composer-attachment-summary]', composer).textContent = queueSummary || tr('ui.common.optional');
+    } else {
+        const summary = $('[data-upload-queue-summary]', picker);
+        summary.textContent = queueSummary;
+        summary.hidden = !queue.length;
+    }
     list.hidden = !queue.length;
     $('[data-attachment-queue-feedback]', picker).textContent = '';
     list.innerHTML = queue.map(({file, key, invalid, error, imageMime}, index) => `<li tabindex="-1">
-        <div><span>${e(attachmentSelectionLabel(file))}</span>
+        <div><span>${tx('ui.attachment.selection', {name: file.name, size: formatQueuedAttachmentSize(file.size)})}</span>
         ${invalid || error ? `<small class="wx-attachment-file-error">${e(invalid || error)}</small>` : ''}</div>
         ${queue.length > 1 ? `<button type="button" class="button button-small button-ghost" data-action="prioritize-post-attachment" data-key="${key}" aria-label="${tx('ui.attachment.prioritize_file', {name: file.name})}" ${uploading || index === 0 ? 'disabled' : ''}>${tx('ui.attachment.send_first')}</button>` : ''}
         <button type="button" class="button button-small button-ghost" data-action="remove-post-attachment" data-key="${key}" aria-label="${tx('ui.attachment.remove_file', {name: file.name})}" ${uploading ? 'disabled' : ''}>${tx('ui.common.delete')}</button>
@@ -3121,7 +3134,7 @@ function validatePostAttachmentQueue(picker) {
 }
 function composerAttachments() {
     return `<details class="composer-attachment">
-        <summary>${icon('paperclip')}${tx('ui.post.attachments')} · ${tx('ui.common.optional')}</summary>
+        <summary>${icon('paperclip')}<span>${tx('ui.post.attachments')} · <span data-composer-attachment-summary>${tx('ui.common.optional')}</span></span></summary>
         ${postAttachmentPicker('attachment')}
         <p class="wx-paste-hint">${tx('ui.attachment.paste_hint')}</p>
     </details>`;
