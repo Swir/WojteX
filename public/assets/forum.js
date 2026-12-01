@@ -1573,11 +1573,7 @@ async function loadAdminAssistant(overview, focusCategory = false) {
         prepareAssistantQuestion(overview);
         const reviewForm = $('[data-form="assistant-review"]', overview);
         if (reviewForm && data.selected_post_id) setAssistantReviewPost(reviewForm, String(data.selected_post_id));
-        reviewForm?.elements.topic.addEventListener('change', () => {
-            clearAssistantReview(overview);
-            setAssistantReviewPost(reviewForm);
-            $('.form-error', reviewForm).textContent = '';
-        });
+        reviewForm?.elements.topic.addEventListener('change', () => changeAssistantReviewTarget(reviewForm));
         if (focusCategory) $('#assistant-category', overview)?.focus({preventScroll: true});
     } catch (error) {
         if (error.status === 401 || error.status === 403) assistantQuestionDrafts.delete(overview);
@@ -1869,8 +1865,8 @@ function selectAssistantTopic(button) {
     if (current) current.textContent = title;
     else select.add(new Option(title, id));
     select.value = id;
-    if (changed) select.dispatchEvent(new Event('change'));
-    if (postId) setAssistantReviewPost(select.form, postId);
+    if (changed) changeAssistantReviewTarget(select.form, postId);
+    else rememberAssistantReviewTarget(select.form);
     const search = button.closest('.wx-assistant-topic-search');
     if (search) search.open = false;
     select.focus();
@@ -1881,6 +1877,22 @@ function setAssistantReviewPost(form, postId = '') {
     $('[data-action="assistant-clear-review-post"]', form).hidden = !postId;
     $('[data-assistant-review-target]', form.closest('[data-assistant-overview]')).textContent =
         postId ? tr('ui.assistant.include_linked_post') : '';
+}
+
+function rememberAssistantReviewTarget(form) {
+    const {query} = state.route;
+    query.set('assistant_topic', form.elements.topic.value);
+    if (form.dataset.postId) query.set('assistant_post', form.dataset.postId);
+    else query.delete('assistant_post');
+    const hash = '#/admin?' + query;
+    if (location.hash !== hash) history.replaceState(history.state, '', hash);
+}
+
+function changeAssistantReviewTarget(form, postId = '') {
+    clearAssistantReview(form.closest('[data-assistant-overview]'));
+    setAssistantReviewPost(form, postId);
+    $('.form-error', form).textContent = '';
+    rememberAssistantReviewTarget(form);
 }
 
 function clearAssistantReview(overview) {
@@ -1894,6 +1906,7 @@ function clearAssistantReview(overview) {
 async function reviewAssistantTopic(form, id) {
     const overview = form.closest('[data-assistant-overview]');
     const status = $('[data-assistant-status]', overview);
+    rememberAssistantReviewTarget(form);
     const result = clearAssistantReview(overview);
     const select = form.elements.topic;
     const wholeTopic = $('[data-action="assistant-clear-review-post"]', form);
@@ -3859,13 +3872,7 @@ case 'assistant-topic-select':selectAssistantTopic(button);break;
 case 'assistant-clear-review-post': {
     const select = button.form.elements.topic;
     if (select.disabled) break;
-    select.dispatchEvent(new Event('change'));
-    const {query} = state.route;
-    if (query.has('assistant_post')) {
-        query.delete('assistant_post');
-        query.set('assistant_topic', select.value);
-        history.replaceState(history.state, '', '#/admin?' + query);
-    }
+    changeAssistantReviewTarget(button.form);
     select.focus();
     break;
 }
