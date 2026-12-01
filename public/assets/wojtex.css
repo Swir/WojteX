@@ -155,6 +155,8 @@
 .wx-thread-attachment-links .icon { flex: none; }
 .wx-thread-attachment-links .button { min-height: 44px; }
 .wx-thread-attachment-meta { color: var(--muted); font-size: 13px; margin: 4px 0 0; overflow-wrap: anywhere; }
+.text-button.wx-thread-attachment-author { display: inline-block; min-height: 44px; max-width: 100%; font: inherit; text-align: start; text-decoration: underline; overflow-wrap: anywhere; }
+.wx-thread-attachment-author:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .wx-attachment-copy-field, .wx-attachment-copy-status { flex: 0 0 100%; min-width: 0; margin: 4px 0 0; }
 .wx-attachment-copy-status { color: var(--muted); font-size: 13px; }
 .wx-attachment-copy-status:empty { position: absolute; }
