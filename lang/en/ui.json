@@ -659,6 +659,7 @@
   "ui.assistant.applied": "Topic updated.",
   "ui.assistant.open_topic": "Open discussion",
   "ui.assistant.draft": "Reply draft",
+  "ui.assistant.include_draft": "Also draft a reply",
   "ui.assistant.reset_draft": "Restore AI draft",
   "ui.assistant.use_draft": "Use in reply",
   "ui.assistant.use_draft_with_post": "Use with a link to the post",

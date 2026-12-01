@@ -163,9 +163,9 @@ final class ForumAssistantController extends Controller
     public function review(Request $request, ForumAssistant $assistant, int $id)
     {
         $actor = (int) $request->user()->id;
-        [$thread, $sample, $total, $model, $focusedPost] = AdminAccess::whileAuthorized($actor, function () use ($assistant, $request, $id): array {
+        [$thread, $sample, $total, $model, $focusedPost, $includeDraft] = AdminAccess::whileAuthorized($actor, function () use ($assistant, $request, $id): array {
             $thread = $this->threadData($this->publicTopic($id));
-            $data = $request->validate(['post_id' => 'nullable|integer|min:1']);
+            $data = $request->validate(['post_id' => 'nullable|integer|min:1', 'include_draft' => 'sometimes|boolean']);
             $focusedPost = isset($data['post_id']) ? (int) $data['post_id'] : null;
             $model = $this->requiredModel($assistant);
 
@@ -184,12 +184,12 @@ final class ForumAssistantController extends Controller
                 'id' => (int) $post->id, 'excerpt' => mb_substr($post->body, 0, self::SAMPLE_CHARACTERS),
             ])->values();
 
-            return [$thread, $sample->all(), $total, $model, $focusedPost];
+            return [$thread, $sample->all(), $total, $model, $focusedPost, (bool) ($data['include_draft'] ?? true)];
         });
 
         $focusedPosition = $focusedPost === null ? null : array_search($focusedPost, array_column($sample, 'id'), true) + 1;
         $review = $this->runInference(
-            fn () => $assistant->review($model, $thread, array_column($sample, 'excerpt'), $total, app()->getLocale(), $focusedPosition)
+            fn () => $assistant->review($model, $thread, array_column($sample, 'excerpt'), $total, app()->getLocale(), $focusedPosition, $includeDraft)
         );
 
         $current = AdminAccess::whileAuthorized($actor, function () use ($id, $sample) {

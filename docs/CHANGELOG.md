@@ -7,6 +7,7 @@
 - Remove files rejected during attachment selection in one step and keep the rest of the queue.
 - Show the number and total size of queued attachments, including when the composer’s attachment section is collapsed.
 - Keep the assistant’s selected discussion or post in the page address so reloading restores the review target.
+- Run a topic review without asking the local model to draft a reply.
 
 ## 0.1.0-beta.3 — 2026-12-01
 

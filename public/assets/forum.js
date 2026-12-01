@@ -1561,6 +1561,7 @@ async function loadAdminAssistant(overview, focusCategory = false) {
                 </label>
                 <button class="button button-primary" type="submit">${icon('spark')}${tx('ui.assistant.analyze')}</button>
                 <button type="button" class="button button-ghost" data-action="assistant-clear-review-post" hidden>${tx('ui.assistant.choose_whole_topic')}</button>
+                <label class="checkbox-field"><input type="checkbox" name="include_draft" checked><span>${tx('ui.assistant.include_draft')}</span></label>
                 <div class="form-error" role="alert"></div>
             </form>
             <p class="wx-assistant-help" data-assistant-review-target role="status"></p>
@@ -1909,13 +1910,18 @@ async function reviewAssistantTopic(form, id) {
     rememberAssistantReviewTarget(form);
     const result = clearAssistantReview(overview);
     const select = form.elements.topic;
+    const draftOption = form.elements.include_draft;
+    const includeDraft = draftOption.checked;
     const wholeTopic = $('[data-action="assistant-clear-review-post"]', form);
     const postId = Number(form.dataset.postId) || null;
     select.disabled = true;
+    draftOption.disabled = true;
     wholeTopic.disabled = true;
     status.textContent = tr('ui.assistant.analyzing');
     try {
-        const data = await request(`/api/admin/assistant/topics/${id}/review`, {method: 'POST', body: {post_id: postId}});
+        const data = await request(`/api/admin/assistant/topics/${id}/review`, {
+            method: 'POST', body: {post_id: postId, include_draft: includeDraft},
+        });
         if (!form.isConnected || Number(select.value) !== id) return;
         const {thread, review} = data;
         const action = Object.hasOwn(assistantActions, review.action) ? assistantActions[review.action] : null;
@@ -1952,6 +1958,7 @@ async function reviewAssistantTopic(form, id) {
         if (form.isConnected) throw error;
     } finally {
         select.disabled = false;
+        draftOption.disabled = false;
         wholeTopic.disabled = false;
         status.textContent = '';
     }
