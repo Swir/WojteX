@@ -1927,7 +1927,8 @@ async function reviewAssistantTopic(form, id) {
             <button type="button" class="button button-secondary" data-action="assistant-copy-review">${tx('ui.assistant.copy_review')}</button>
             ${review.draft ? `<label class="field wx-assistant-draft"><span>${tx('ui.assistant.draft')}</span>
                 <textarea rows="5" readonly>\n${e(review.draft)}</textarea></label>
-                <button type="button" class="button button-primary" data-action="assistant-use-draft" data-id="${Number(thread.id)}">${tx('ui.assistant.use_draft')}</button>
+                <button type="button" class="button button-primary" data-action="assistant-use-draft">${tx('ui.assistant.use_draft')}</button>
+                ${data.focused_post_id ? `<button type="button" class="button button-secondary" data-action="assistant-use-draft" data-include-post>${tx('ui.assistant.use_draft_with_post')}</button>` : ''}
                 <button type="button" class="button button-secondary" data-action="assistant-copy">${tx('ui.assistant.copy')}</button>` : ''}`;
         result.hidden = false;
         $('h3', result).focus();
@@ -1940,11 +1941,20 @@ async function reviewAssistantTopic(form, id) {
     }
 }
 
-async function useAssistantDraft(button, id) {
+async function useAssistantDraft(button) {
+    const result = button.closest('[data-assistant-result]');
+    const entry = assistantReviews.get(result);
+    if (!entry) return;
+    const id = Number(entry.data.thread.id);
+    const postId = Number(entry.data.focused_post_id);
     const storage = window.WojtexDrafts;
     const key = storage?.keyFor(state.user, id);
     if (!key) throw new Error(tr('ui.drafts.unavailable'));
-    const text = $('textarea', button.closest('[data-assistant-result]')).value;
+    let text = $('textarea', result).value;
+    if (button.hasAttribute('data-include-post') && postId) {
+        const label = escapeMarkdownText(tr('ui.assistant.reply_source'));
+        text += `\n\n[${label}](#/thread/${id}?post=${postId})`;
+    }
     const {raw, draft} = storage.read(key);
     const body = draft?.body ? draft.body + '\n\n' + text : text;
     if (body.length > editorBodyLimit) throw new Error(tr('ui.assistant.draft_too_long'));
@@ -3791,7 +3801,7 @@ case 'assistant-clear-review-post': {
     break;
 }
 case 'assistant-apply':confirmAssistantReview(button);break;
-case 'assistant-use-draft':await useAssistantDraft(button, id);break;
+case 'assistant-use-draft':await useAssistantDraft(button);break;
 case 'assistant-copy': {
     const field = $('textarea', button.closest('[data-assistant-result]'));
     if (await writeClipboardText(field.value)) toast(tr('ui.assistant.copied'));

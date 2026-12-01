@@ -654,6 +654,8 @@
   "ui.assistant.open_topic": "Otwórz dyskusję",
   "ui.assistant.draft": "Szkic odpowiedzi",
   "ui.assistant.use_draft": "Użyj w odpowiedzi",
+  "ui.assistant.use_draft_with_post": "Użyj z linkiem do wpisu",
+  "ui.assistant.reply_source": "Wpis, którego dotyczy odpowiedź",
   "ui.assistant.draft_too_long": "Po dopisaniu tekstu szkic przekroczyłby limit znaków. Skróć go przed ponowieniem próby.",
   "ui.assistant.draft_conflict": "Szkic zmienił się w innej karcie. Ponów próbę, aby dopisać tekst do najnowszej wersji.",
   "ui.assistant.copy": "Kopiuj szkic",
