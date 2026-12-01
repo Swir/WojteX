@@ -617,6 +617,7 @@
   "ui.assistant.title_or_link": "Topic title or link",
   "ui.assistant.link_unavailable": "The linked topic is unavailable in this view.",
   "ui.assistant.include_linked_post": "The review will include the linked post.",
+  "ui.assistant.choose_whole_topic": "Select the whole topic",
   "ui.assistant.linked_post": "Post selected from the link",
   "ui.assistant.linked_post_unavailable": "The linked post is unavailable in this discussion.",
   "ui.assistant.review_post": "Review post",
