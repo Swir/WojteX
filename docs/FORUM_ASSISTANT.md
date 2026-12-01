@@ -1,6 +1,6 @@
 # Asystent AI WojteX
 
-Wejdź w **Administracja → Asystent AI**. Zakładka pokazuje publiczne tematy najdłużej czekające na odpowiedź oraz niedawno aktywne dyskusje. Przy skonfigurowanym modelu wybierz **Do analizy** obok tematu, aby przenieść go do formularza. Użyj **Szukaj tematu po tytule lub linku**, aby znaleźć też starszy wątek. Możesz wkleić link do tematu lub jego wpisu na tym forum. Z menu moderacji publicznego wątku możesz otworzyć Asystenta z wybranym tematem.
+Wejdź w **Administracja → Asystent AI**. Zakładka pokazuje publiczne tematy najdłużej czekające na odpowiedź oraz niedawno aktywne dyskusje. Przy skonfigurowanym modelu wybierz **Do analizy** obok tematu, aby przenieść go do formularza. Użyj **Szukaj tematu po tytule lub linku**, aby znaleźć też starszy wątek. Możesz wkleić link do tematu lub jego wpisu na tym forum. Z menu moderacji publicznego wątku możesz otworzyć Asystenta z wybranym tematem. Przycisk **Analizuj wpis** otwiera Asystenta z wybranym wpisem i pozwala rozpocząć analizę po zatwierdzeniu formularza.
 
 Wybierz **Publiczny dział** i kliknij **Zastosuj filtr**, aby ograniczyć liczniki, kolejki, wyszukiwanie po tytule, raport i odpowiedzi AI do tego działu. Zestawienie obejmuje wątki należące bezpośrednio do wybranego działu. Przy zmianie filtra tekst pytania pozostaje w edytorze, więc możesz zadać je ponownie dla nowego działu. Kopiowany raport i odpowiedź zawierają nazwę wybranego działu.
 

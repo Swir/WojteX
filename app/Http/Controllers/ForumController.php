@@ -264,13 +264,15 @@ class ForumController extends Controller
             DB::table('threads')->where('id',$id)->increment('views'); ++$thread->views;
             $seen[]=$id; $request->session()->put('viewed_threads',array_slice($seen,-100));
         }
+        $category = DB::table('categories')->find($thread->category_id);
         return response()->json([
             'thread' => Forum::threadData($thread),
             'posts' => Forum::postsData($posts->getCollection(), $viewer),
             'page' => $posts->currentPage(),
             'last_page' => $posts->lastPage(),
             'total_posts' => $posts->total(),
-            'can_reply' => Forum::canReplyCategory(DB::table('categories')->find($thread->category_id), $viewer),
+            'can_reply' => Forum::canReplyCategory($category, $viewer),
+            'can_review_with_assistant' => $viewer?->role === 'admin' && Forum::canSeeCategory($category, null),
             'follow' => $follow,
             'target_post_id' => $postId,
         ]);

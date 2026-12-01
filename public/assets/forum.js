@@ -754,7 +754,7 @@ async function renderThread(id,token){
                 <button class="button button-ghost" data-action="copy-thread">${icon('link')}${tx('ui.topic.copy')}</button>
             </div>
             ${isMod()?`<details class="thread-moderation"><summary>${icon('shield')}${tx('ui.topic.moderation')}</summary><div class="thread-head-actions">
-                ${state.user?.role === 'admin' ? `<a class="button button-small button-ghost" href="#/admin?assistant_topic=${id}">${icon('spark')}${tx('ui.assistant.tab')}</a>` : ''}
+                ${r.can_review_with_assistant ? `<a class="button button-small button-ghost" href="#/admin?assistant_topic=${id}">${icon('spark')}${tx('ui.assistant.tab')}</a>` : ''}
                 <button class="button button-small button-ghost" data-action="toggle-lock" data-id="${id}">${icon(t.is_locked?'unlock':'lock')}${e(t.is_locked?tr('ui.common.open'):tr('ui.common.close'))}</button>
                 <button class="button button-small button-ghost" data-action="toggle-pin" data-id="${id}">${icon('pin')}${e(t.is_pinned?tr('ui.topic.unpin'):tr('ui.topic.pin'))}</button>
                 <button class="button button-small button-danger" data-action="delete-thread" data-id="${id}">${icon('trash')}${tx('ui.topic.delete')}</button>
@@ -907,6 +907,9 @@ function postCard(p, number) {
                 ${state.thread?.can_reply === false ? '' : `<button class="subtle-button" data-action="quote" data-id="${id}">${tx('ui.post.quote')}</button>`}
             </div>
             ${canEdit ? `<div class="post-actions-group">
+                ${state.thread?.can_review_with_assistant ? `<a class="subtle-button" data-assistant-post-link
+                    href="#/admin?assistant_topic=${Number(state.thread.thread.id)}&amp;assistant_post=${id}"
+                    aria-label="${tx('ui.assistant.review_post_label', {number: count(number)})}">${tx('ui.assistant.review_post')}</a>` : ''}
                 <button class="subtle-button" data-action="edit-post" data-id="${id}">${tx('ui.common.edit')}</button>
                 <button class="subtle-button" data-action="attach-post" data-id="${id}">${tx('ui.post.add_file')}</button>
                 ${number !== 1 ? `<button class="subtle-button" data-action="delete-post" data-id="${id}">${tx('ui.common.delete')}</button>` : ''}
@@ -1505,10 +1508,13 @@ async function loadAdminAssistant(overview, focusCategory = false) {
     overview.innerHTML = `<p role="status">${tx('ui.common.loading_content')}</p>`;
     const candidate = Number(state.route.query.get('assistant_topic'));
     const topicId = Number.isSafeInteger(candidate) && candidate > 0 ? candidate : null;
+    const postCandidate = Number(state.route.query.get('assistant_post'));
+    const postId = topicId && Number.isSafeInteger(postCandidate) && postCandidate > 0 ? postCandidate : null;
     const categoryCandidate = Number(state.route.query.get('assistant_category'));
     const categoryId = Number.isSafeInteger(categoryCandidate) && categoryCandidate > 0 ? categoryCandidate : null;
     const query = new URLSearchParams();
     if (topicId) query.set('topic', String(topicId));
+    if (postId) query.set('post', String(postId));
     if (categoryId) query.set('category_id', String(categoryId));
     try {
         const data = await request('/api/admin/assistant' + (query.size ? '?' + query : ''));
@@ -1536,6 +1542,7 @@ async function loadAdminAssistant(overview, focusCategory = false) {
             ${assistantBriefing(data.metrics, data.model, overview.dataset.assistantCategoryName)}
             ${data.model ? assistantQuestions() : ''}
             ${topicId && !data.selected ? `<p class="wx-assistant-help" role="status">${tx('ui.assistant.public_only')}</p>` : ''}
+            ${postId && data.selected && !data.selected_post_id ? `<p class="wx-assistant-help" role="status">${tx('ui.assistant.linked_post_unavailable')}</p>` : ''}
             ${data.model && topics.size ? `<details class="wx-assistant-topic-search">
                 <summary>${tx('ui.assistant.search_topic')}</summary>
                 <form data-form="assistant-topic-search" class="wx-assistant-form">
@@ -1564,10 +1571,10 @@ async function loadAdminAssistant(overview, focusCategory = false) {
             </div>`;
         prepareAssistantQuestion(overview);
         const reviewForm = $('[data-form="assistant-review"]', overview);
+        if (reviewForm && data.selected_post_id) setAssistantReviewPost(reviewForm, String(data.selected_post_id));
         reviewForm?.elements.topic.addEventListener('change', () => {
             clearAssistantReview(overview);
-            delete reviewForm.dataset.postId;
-            $('[data-assistant-review-target]', overview).textContent = '';
+            setAssistantReviewPost(reviewForm);
             $('.form-error', reviewForm).textContent = '';
         });
         if (focusCategory) $('#assistant-category', overview)?.focus({preventScroll: true});
@@ -1582,6 +1589,7 @@ async function loadAdminAssistant(overview, focusCategory = false) {
 function changeAssistantCategory(overview, category) {
     const {query} = state.route;
     query.delete('assistant_topic');
+    query.delete('assistant_post');
     if (category) query.set('assistant_category', category);
     else query.delete('assistant_category');
     history.replaceState(null, '', '#/admin' + (query.size ? '?' + query : ''));
@@ -1835,13 +1843,16 @@ function selectAssistantTopic(button) {
     else select.add(new Option(title, id));
     select.value = id;
     if (changed) select.dispatchEvent(new Event('change'));
-    if (postId) {
-        select.form.dataset.postId = postId;
-        $('[data-assistant-review-target]', overview).textContent = tr('ui.assistant.include_linked_post');
-    }
+    if (postId) setAssistantReviewPost(select.form, postId);
     const search = button.closest('.wx-assistant-topic-search');
     if (search) search.open = false;
     select.focus();
+}
+
+function setAssistantReviewPost(form, postId = '') {
+    form.dataset.postId = postId;
+    $('[data-assistant-review-target]', form.closest('[data-assistant-overview]')).textContent =
+        postId ? tr('ui.assistant.include_linked_post') : '';
 }
 
 function clearAssistantReview(overview) {
@@ -3713,9 +3724,9 @@ case 'admin-tab': {
     const tab = button.dataset.tab;
     state.adminTab = tab;
     const query = state.route.query;
-    if (state.adminTab !== 'assistant' && (query.has('assistant_topic') || query.has('assistant_category'))) {
-        query.delete('assistant_topic');
-        query.delete('assistant_category');
+    const assistantParams = ['assistant_topic', 'assistant_post', 'assistant_category'];
+    if (state.adminTab !== 'assistant' && assistantParams.some(param => query.has(param))) {
+        assistantParams.forEach(param => query.delete(param));
         history.replaceState(null, '', '#/admin' + (query.size ? '?' + query : ''));
     }
     renderAdminView();

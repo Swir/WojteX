@@ -20,12 +20,18 @@ final class ForumAssistantController extends Controller
 
     public function index(Request $request, ForumAssistant $assistant)
     {
-        $data = $request->validate(['topic' => 'nullable|integer|min:1', 'category_id' => self::CATEGORY_RULE]);
+        $data = $request->validate([
+            'topic' => 'nullable|required_with:post|integer|min:1',
+            'post' => 'nullable|integer|min:1',
+            'category_id' => self::CATEGORY_RULE,
+        ]);
         $categoryId = isset($data['category_id']) ? (int) $data['category_id'] : null;
         $publicIds = ForumService::visibleCategoryIds(null);
         $topics = $this->publicTopics($categoryId, $publicIds);
         $snapshot = $this->snapshot($topics);
         $selected = isset($data['topic']) ? (clone $topics)->where('t.id', $data['topic'])->first() : null;
+        $selectedPost = $selected && isset($data['post'])
+            ? DB::table('posts')->where('thread_id', $selected->id)->where('id', $data['post'])->value('id') : null;
         $categories = DB::table('categories')->whereIn('id', $publicIds)->orderBy('sort_order')->orderBy('id')
             ->get(['id', 'name', 'parent_id'])->map(static fn ($category) => [
                 'id' => (int) $category->id, 'name' => $category->name,
@@ -40,6 +46,7 @@ final class ForumAssistantController extends Controller
             'next_unanswered' => $snapshot['next_unanswered'],
             'recent' => $this->recentTopics($topics),
             'selected' => $selected ? $this->threadData($selected) : null,
+            'selected_post_id' => $selectedPost === null ? null : (int) $selectedPost,
         ])->header('Cache-Control', 'private, no-store');
     }
 
