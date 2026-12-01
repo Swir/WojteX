@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Copy an assistant topic review with its sample size, recommendation and links to the posts it used.
 - Copy links to the files currently displayed in the discussion’s attachment list.
 - Pause the remaining attachment uploads after a connection error or server timeout and resume from the interrupted file.
 

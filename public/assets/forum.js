@@ -1758,6 +1758,32 @@ async function copyAssistantBriefing(button) {
     });
 }
 
+async function copyAssistantReview(button) {
+    const result = button.closest('[data-assistant-result]');
+    const entry = assistantReviews.get(result);
+    if (!entry) return;
+    const {data, recommendation} = entry;
+    const {review, thread} = data;
+    const url = assistantTopicUrl(thread.id);
+    const sections = [
+        tr('ui.assistant.topic_review') + '\n' + thread.title + '\n' + url,
+        tr('ui.assistant.sample', {sample: count(data.sampled_posts), total: count(data.total_posts)}),
+        tr('ui.assistant.summary') + '\n' + review.summary,
+        tr('ui.assistant.recommendation') + '\n' + tr(recommendation) + '\n' + review.reason,
+    ];
+    if (data.sources?.length) {
+        const sources = data.sources.map((source, index) => {
+            const link = url + '?post=' + Number(source.id);
+            const label = source.id === data.focused_post_id ? tr('ui.assistant.linked_post') + ' · ' : '';
+            return `${count(index + 1)}. ${label}${link}`;
+        });
+        sections.push(tr('ui.assistant.source_links') + '\n' + sources.join('\n'));
+    }
+    await copyAssistantText(button, result, sections.join('\n\n'), {
+        title: 'ui.assistant.copy_review', label: 'ui.assistant.topic_review', copied: 'ui.assistant.review_copied',
+    });
+}
+
 async function copyAssistantText(button, result, text, {title, label, copied}) {
     const written = await writeClipboardText(text);
     if (!button.isConnected || result.hidden) return;
@@ -1880,7 +1906,8 @@ async function reviewAssistantTopic(form, id) {
         if (!form.isConnected || Number(select.value) !== id) return;
         const {thread, review} = data;
         const action = Object.hasOwn(assistantActions, review.action) ? assistantActions[review.action] : null;
-        assistantReviews.set(result, data);
+        const recommendation = action?.label ?? 'ui.assistant.no_action';
+        assistantReviews.set(result, {data, action, recommendation});
         result.innerHTML = `
             <h3 tabindex="-1">${e(thread.title)}</h3>
             <p class="wx-assistant-help">${tx('ui.assistant.sample', {sample: count(data.sampled_posts), total: count(data.total_posts)})}</p>
@@ -1893,10 +1920,11 @@ async function reviewAssistantTopic(form, id) {
                 </li>`).join('')}</ul>
             </details>` : ''}
             <h4>${tx('ui.assistant.summary')}</h4><p class="wx-assistant-text">${e(review.summary)}</p>
-            <h4>${action ? tx(action.label) : tx('ui.assistant.no_action')}</h4>
+            <h4>${tx(recommendation)}</h4>
             <p class="wx-assistant-text">${e(review.reason)}</p>
             ${action ? `<button type="button" class="button button-secondary" data-action="assistant-apply">${tx('ui.assistant.review_action')}</button>` : ''}
             <a class="button button-ghost" href="#/thread/${Number(thread.id)}">${tx('ui.assistant.open_topic')}</a>
+            <button type="button" class="button button-secondary" data-action="assistant-copy-review">${tx('ui.assistant.copy_review')}</button>
             ${review.draft ? `<label class="field wx-assistant-draft"><span>${tx('ui.assistant.draft')}</span>
                 <textarea rows="5" readonly>\n${e(review.draft)}</textarea></label>
                 <button type="button" class="button button-primary" data-action="assistant-use-draft" data-id="${Number(thread.id)}">${tx('ui.assistant.use_draft')}</button>
@@ -1938,13 +1966,12 @@ async function useAssistantDraft(button, id) {
 
 function confirmAssistantReview(button) {
     const result = button.closest('[data-assistant-result]');
-    const data = assistantReviews.get(result);
-    const key = data?.review.action;
-    if (!Object.hasOwn(assistantActions, key)) return;
-    const {field, label} = assistantActions[key];
+    const entry = assistantReviews.get(result);
+    if (!entry?.action) return;
+    const {data, action: {field, label}} = entry;
     const action = tr(label);
     confirmModal(action, tr('ui.assistant.confirm', {action, title: data.thread.title}), action, async () => {
-        if (assistantReviews.get(result) !== data) {
+        if (assistantReviews.get(result) !== entry || !entry.action) {
             closeDialog();
             return;
         }
@@ -1952,13 +1979,13 @@ function confirmAssistantReview(button) {
         await request(`/api/threads/${Number(data.thread.id)}`, {method: 'PATCH', body: {[field]: true}});
         const returnFocus = dialog.open && confirmation?.isConnected;
         if (returnFocus) closeDialog();
-        if (assistantReviews.get(result) === data) {
-            assistantReviews.delete(result);
+        if (assistantReviews.get(result) === entry) {
+            entry.action = null;
             button.remove();
             if (returnFocus && result.isConnected) $('h3', result).focus({preventScroll: true});
         }
         toast(tr('ui.assistant.applied'));
-    }, key === 'lock');
+    }, data.review.action === 'lock');
 }
 function adminSettings(){const s=state.admin.settings||state.bootstrap.settings;const stats=state.admin.stats||state.bootstrap.stats;return `<div class="admin-intro"><h2>${tx('ui.admin.settings_title')}</h2><p>${tx('ui.admin.settings_subtitle')}</p></div><div class="admin-metrics"><div class="admin-metric"><strong>${count(stats.users)}</strong><span>${e(noun(stats.users,'people'))}</span></div><div class="admin-metric"><strong>${count(stats.threads)}</strong><span>${e(noun(stats.threads,'topics'))}</span></div><div class="admin-metric"><strong>${count(stats.posts)}</strong><span>${e(noun(stats.posts,'posts'))}</span></div></div><form data-form="settings"><div class="form-error" role="alert"></div><label class="field"><span>${tx('ui.admin.site_name')}</span><input name="site_name" value="${e(s.site_name)}" required minlength="2" maxlength="80"></label><label class="field"><span>${tx('ui.admin.tagline')}</span><input name="tagline" value="${e(s.tagline)}" required maxlength="160"></label><label class="field"><span>${tx('ui.admin.welcome_title')}</span><input name="welcome_title" value="${e(s.welcome_title)}" required maxlength="180"></label><label class="field"><span>${tx('ui.admin.welcome_text')}</span><textarea name="welcome_text" required maxlength="500" style="min-height:90px">${e(s.welcome_text)}</textarea></label><div class="form-row"><label class="field"><span>${tx('ui.admin.theme')}</span><select name="theme">${['dark','midnight','light','system'].map(mode=>`<option value="${mode}" ${s.theme===mode?'selected':''}>${tx('ui.appearance.'+mode)}</option>`).join('')}</select></label><label class="field"><span>${tx('ui.admin.accent')}</span><select name="accent">${['blue','violet','cyan','green','amber','rose'].map(accent=>`<option value="${accent}" ${s.accent===accent?'selected':''}>${tx('ui.appearance.'+accent)}</option>`).join('')}</select></label></div><label class="checkbox-field"><input type="checkbox" name="registration_open" ${s.registration_open?'checked':''}><span>${tx('ui.admin.registration')}</span></label><div class="form-footer"><button class="button button-primary" type="submit">${icon('check')}${tx('ui.admin.save_settings')}</button></div></form>${state.admin.recent_actions?.length?`<h3 class="admin-section-heading">${tx('ui.admin.recent_actions')}</h3>${state.admin.recent_actions.slice(0,8).map(a=>`<div class="audit-row">${tx('ui.audit.'+a.action,{},a.action)}<time>${e(dateTitle(a.created_at))}</time></div>`).join('')}`:''}`;}
 function adminCategories(categories, query, access) {
@@ -3747,6 +3774,7 @@ case 'assistant-unanswered-more':await loadMoreUnanswered(button);break;
 case 'assistant-briefing':await generateAssistantBriefing(button);break;
 case 'assistant-copy-briefing':await copyAssistantBriefing(button);break;
 case 'assistant-copy-answer':await copyAssistantAnswer(button);break;
+case 'assistant-copy-review':await copyAssistantReview(button);break;
 case 'assistant-model-check':await checkAssistantModel(button);break;
 case 'assistant-topic-select':selectAssistantTopic(button);break;
 case 'assistant-clear-review-post': {
