@@ -10,6 +10,7 @@
 - Run a topic review without asking the local model to draft a reply.
 - Filter discussion attachments by the author of the post, with the existing filename, file type and sort controls.
 - Show the post author and upload date for each discussion attachment, with the matching author name highlighted during search.
+- Filter the attachment list by choosing a post author directly from a result.
 
 ## 0.1.0-beta.3 — 2026-12-01
 

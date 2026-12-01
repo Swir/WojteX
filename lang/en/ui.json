@@ -472,6 +472,7 @@
   "ui.attachment.thread_query": "File name",
   "ui.attachment.thread_kind": "File type",
   "ui.attachment.thread_author": "Post author",
+  "ui.attachment.thread_filter_author": "Filter attachments by author :name",
   "ui.attachment.thread_uploaded_at": "Attachment upload date",
   "ui.attachment.thread_sort": "File order",
   "ui.attachment.thread_sort_recent": "Newest first",

@@ -2810,6 +2810,12 @@ async function loadThreadAttachments(form, {term, author, kind, sort}, cursor = 
         const previous = list.children.length;
         list.insertAdjacentHTML('beforeend', result.data.map(file => {
             const uploaded = parseDate(file.uploaded_at);
+            const name = file.author?.trim() || '';
+            const authorLabel = name ? highlightSearchText(name, author) : tx('ui.user.fallback');
+            const nameLength = [...name].length;
+            const authorControl = nameLength >= 2 && nameLength <= 50 && name !== author
+                ? `<button type="button" class="text-button wx-thread-attachment-author" data-action="thread-attachments-author" data-author="${e(name)}" aria-label="${tx('ui.attachment.thread_filter_author', {name})}">${authorLabel}</button>`
+                : authorLabel;
             return `<li data-attachment-link-row>
                 <div class="wx-thread-attachment-links">
                     <a class="attachment" href="/attachments/${Number(file.id)}" target="_blank" rel="noopener noreferrer">${icon('download')}${e(file.name)} <span class="muted">(${e(formatBytes(file.size))})</span></a>
@@ -2817,7 +2823,7 @@ async function loadThreadAttachments(form, {term, author, kind, sort}, cursor = 
                     ${attachmentCopyButton(file.name)}
                 </div>
                 <p class="wx-thread-attachment-meta">
-                    ${file.author ? highlightSearchText(file.author, author) : tx('ui.user.fallback')}
+                    ${authorControl}
                     ${uploaded ? ` · <time datetime="${uploaded.toISOString()}" title="${tx('ui.attachment.thread_uploaded_at')}">${e(dateTitle(file.uploaded_at))}</time>` : ''}
                 </p>
                 <p class="wx-attachment-copy-status" data-attachment-copy-status role="status"></p>
@@ -3661,6 +3667,14 @@ case 'thread-post-search-more': {
 case 'thread-attachments':await openThreadAttachments();break;
 case 'copy-attachment':await copyAttachmentLink(button);break;
 case 'copy-attachment-list':await copyThreadAttachmentLinks(button);break;
+case 'thread-attachments-author': {
+    const {form} = button;
+    const author = button.dataset.author;
+    form.elements.author.value = author;
+    form.elements.author.focus();
+    await loadThreadAttachments(form, {...threadAttachmentFilters, author});
+    break;
+}
 case 'thread-attachments-clear': {
     const form = button.form;
     form.elements.q.value = '';
