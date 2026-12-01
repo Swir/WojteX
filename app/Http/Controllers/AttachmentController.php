@@ -16,6 +16,7 @@ class AttachmentController extends Controller
         $largest = $request->input('sort') === 'largest';
         $data = $request->validate([
             'q' => 'nullable|string|max:150',
+            'author' => 'nullable|string|min:2|max:50',
             'kind' => 'nullable|string|in:images,other',
             'sort' => 'nullable|string|in:recent,oldest,largest',
             'before' => 'nullable|required_with:before_size|integer|min:1',
@@ -33,6 +34,10 @@ class AttachmentController extends Controller
             ->whereIn('posts.thread_id', $visible->select('t.id'));
         if (ThreadSearchQuery::shouldSearch($data['q'] ?? null)) {
             ThreadSearchQuery::applyAttachmentName($query, $data['q']);
+        }
+        if (ThreadSearchQuery::shouldSearch($data['author'] ?? null)) {
+            $query->join('users as post_author', 'post_author.id', '=', 'posts.user_id');
+            ThreadSearchQuery::applyPostAuthor($query, $data['author']);
         }
         match ($data['kind'] ?? null) {
             'images' => $query->whereIn('attachments.mime', Forum::PREVIEWABLE_ATTACHMENT_MIMES),

@@ -1281,12 +1281,14 @@ class ForumSecurityTest extends TestCase
     public function test_discussion_files_search_and_paginate_only_visible_attachments(): void
     {
         $author = $this->user('admin');
+        $replyAuthor = $this->user();
+        $replyAuthor->forceFill(['name' => 'Autor %_ planu'])->save();
         $guestCategory = $this->category();
         [$thread, $first] = $this->thread($author, $guestCategory);
         [, $other] = $this->thread($author, $guestCategory);
         $replies = [$first];
         for ($index = 1; $index <= 3; $index++) {
-            $replies[] = $this->makePost($author, $thread, 'Reply '.$index);
+            $replies[] = $this->makePost($index === 3 ? $replyAuthor : $author, $thread, 'Reply '.$index);
         }
         $attach = static function (int $post, string $name, string $mime = 'text/plain') use ($author): int {
             return DB::table('attachments')->insertGetId([
@@ -1327,6 +1329,12 @@ class ForumSecurityTest extends TestCase
         ]);
         $this->getJson($url.'?q='.rawurlencode('%_'))->assertOk()->assertJsonCount(1, 'data')
             ->assertJsonPath('data.0.id', $matching);
+        $authorQuery = '?sort=oldest&q=plan&kind=other&author='.rawurlencode('%_');
+        $authorMatches = $this->getJson($url.$authorQuery)->assertOk()->assertJsonPath('next_before', null);
+        $this->assertSame([$ordered[12], $new], array_column($authorMatches->json('data'), 'id'));
+        $this->getJson($url.'?author='.rawurlencode($author->name))->assertOk()->assertJsonCount(12, 'data')
+            ->assertJsonPath('next_before', null);
+        $this->getJson($url.'?author=a')->assertUnprocessable()->assertJsonValidationErrors('author');
         $images = '?kind=images&q='.rawurlencode('%_');
         $this->getJson($url.$images)->assertOk()->assertJsonCount(1, 'data')
             ->assertJsonPath('data.0.id', $matching)->assertJsonPath('next_before', null);
@@ -1342,6 +1350,7 @@ class ForumSecurityTest extends TestCase
         DB::table('categories')->where('id', $guestCategory)->update(['is_private' => true]);
         $this->getJson($url)->assertNotFound()->assertDontSee('plan%_v1.png');
         $this->getJson($url.$images)->assertNotFound();
+        $this->getJson($url.$authorQuery)->assertNotFound();
         $this->actingAs($author)->getJson($url.'?q='.rawurlencode('%_'))->assertOk()->assertJsonCount(1, 'data');
     }
 
