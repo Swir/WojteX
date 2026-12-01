@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Copy links to the files currently displayed in the discussion’s attachment list.
 - Pause the remaining attachment uploads after a connection error or server timeout and resume from the interrupted file.
 
 - Ask the built-in assistant about public forum activity and open the discussions cited in its answer.
