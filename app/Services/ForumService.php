@@ -12,7 +12,7 @@ use League\CommonMark\GithubFlavoredMarkdownConverter;
 
 class ForumService
 {
-    public const VERSION = '0.1.0-beta.2';
+    public const VERSION = '0.1.0-beta.3';
     public const COLORS = ['violet','cyan','amber','rose','green','blue'];
     public const PREVIEWABLE_ATTACHMENT_MIMES = ['image/png', 'image/jpeg', 'image/gif', 'image/webp'];
 

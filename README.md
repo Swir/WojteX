@@ -1,6 +1,6 @@
 # WojteX Forum
 
-**0.1.0-beta.2 · wydanie testowe · by Swir**
+**0.1.0-beta.3 · wydanie testowe · by Swir**
 
 Samodzielnie hostowane forum z polskim i angielskim interfejsem, panelem administracji i wyborem wyglądu dla każdego odwiedzającego. Projekt rozwija wcześniejszy prototyp Veyra; nazwy niektórych wewnętrznych klas i ustawień zachowano dla zgodności.
 
@@ -19,7 +19,7 @@ Samodzielnie hostowane forum z polskim i angielskim interfejsem, panelem adminis
 
 ## Pobierz i zainstaluj
 
-Pobierz **WojteX-0.1.0-beta.2-install.zip** z [Releases](https://github.com/Swir/WojteX/releases). Ta paczka zawiera zależności PHP w `vendor/` i nie wymaga budowania JavaScript. Automatyczne archiwa GitHub „Source code” zawierają kod bez zależności — po ich pobraniu trzeba wykonać `composer install`.
+Pobierz **WojteX-0.1.0-beta.3-install.zip** z [Releases](https://github.com/Swir/WojteX/releases). Ta paczka zawiera zależności PHP w `vendor/` i nie wymaga budowania JavaScript. Archiwa GitHub „Source code” wymagają uruchomienia `composer install`.
 
 - [Instalacja po polsku](docs/INSTALL_PL.md)
 - [Installation in English](docs/QUICKSTART_EN.md)
