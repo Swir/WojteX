@@ -2966,8 +2966,11 @@ function postAttachmentPicker(name, required = false, slots = maxPostAttachments
             ${required ? '' : `<small>${tx('ui.drafts.file_help')}</small>`}
         </label>
         <p class="wx-attachment-status" data-attachment-status role="status">${tx('ui.attachment.slots', {count: slots})}</p>
+        <div class="wx-attachment-actions">
+            <button type="button" class="button button-small button-secondary" data-action="remove-invalid-attachments" hidden>${tx('ui.attachment.remove_invalid_files')}</button>
+        </div>
         <ol class="wx-attachment-selection" data-attachment-queue role="list" hidden></ol>
-        <p class="sr-only" data-attachment-order-status role="status"></p>
+        <p class="sr-only" data-attachment-queue-feedback role="status"></p>
         <p id="${errorId}" data-attachment-error role="alert"></p>
     </div>`;
 }
@@ -2991,7 +2994,7 @@ function renderPostAttachmentQueue(picker, statusMessage = '') {
     const input = $('[data-post-attachment]', picker);
     const slots = Number(picker.dataset.slots);
     list.hidden = !queue.length;
-    $('[data-attachment-order-status]', picker).textContent = '';
+    $('[data-attachment-queue-feedback]', picker).textContent = '';
     list.innerHTML = queue.map(({file, key, invalid, error, imageMime}, index) => `<li tabindex="-1">
         <div><span>${e(attachmentSelectionLabel(file))}</span>
         ${invalid || error ? `<small class="wx-attachment-file-error">${e(invalid || error)}</small>` : ''}</div>
@@ -3005,7 +3008,9 @@ function renderPostAttachmentQueue(picker, statusMessage = '') {
         </details>` : ''}
     </li>`).join('');
     input.disabled = uploading || slots === 0;
-    if (queue.some(item => item.invalid)) input.setAttribute('aria-invalid', 'true');
+    const hasInvalid = queue.some(item => item.invalid);
+    $('[data-action="remove-invalid-attachments"]', picker).hidden = uploading || !hasInvalid;
+    if (hasInvalid) input.setAttribute('aria-invalid', 'true');
     else input.removeAttribute('aria-invalid');
     if (!uploading) {
         $('[data-attachment-status]', picker).textContent = statusMessage
@@ -3051,7 +3056,22 @@ function prioritizePostAttachment(button) {
     list.prepend(row);
     button.disabled = true;
     row.focus();
-    $('[data-attachment-order-status]', picker).textContent = tr('ui.attachment.file_prioritized', {name: entry.file.name});
+    $('[data-attachment-queue-feedback]', picker).textContent = tr('ui.attachment.file_prioritized', {name: entry.file.name});
+}
+
+function removeInvalidAttachments(button) {
+    const picker = button.closest('.wx-attachment-picker');
+    const input = $('[data-post-attachment]', picker);
+    if (picker.dataset.uploading === '1' || input.form.dataset.busy === '1') return;
+    const queue = postAttachmentQueue(picker);
+    const remaining = queue.filter(item => !item.invalid);
+    const removed = queue.length - remaining.length;
+    if (!removed) return;
+    queue.splice(0, queue.length, ...remaining);
+    $('[data-attachment-error]', picker).textContent = '';
+    renderPostAttachmentQueue(picker);
+    input.focus();
+    $('[data-attachment-queue-feedback]', picker).textContent = tr('ui.attachment.invalid_files_removed', {count: count(removed)});
 }
 
 async function loadQueuedImagePreview(details) {
@@ -3767,6 +3787,7 @@ case 'refresh-edit-source':await refreshEditSource(button);break;
 case 'attach-post':attachmentModal(id);break;
 case 'preview-attachment':previewAttachment(button);break;
 case 'prioritize-post-attachment':prioritizePostAttachment(button);break;
+case 'remove-invalid-attachments':removeInvalidAttachments(button);break;
 case 'remove-post-attachment': {
     const picker = button.closest('.wx-attachment-picker');
     const queue = postAttachmentQueue(picker);
@@ -3916,7 +3937,8 @@ document.addEventListener('click', async event => {
         'change-password', 'close-dialog', 'close-on-nav', 'new-topic', 'discard-draft', 'overwrite-draft',
         'quick-search', 'thread-post-search', 'thread-post-search-result', 'thread-attachments', 'thread-attachment-post',
         'sort', 'page', 'post-jump', 'quote', 'edit-post', 'attach-post', 'preview-attachment',
-        'remove-post-attachment', 'prioritize-post-attachment', 'delete-post', 'delete-thread', 'delete-shout', 'format', 'editor-preview',
+        'remove-post-attachment', 'prioritize-post-attachment', 'remove-invalid-attachments',
+        'delete-post', 'delete-thread', 'delete-shout', 'format', 'editor-preview',
         'copy-code', 'wrap-code', 'message-reply', 'mailbox-conversation', 'admin-tab', 'ban-user', 'group-delete',
         'new-category', 'edit-category', 'category-visibility',
     ];

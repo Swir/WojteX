@@ -524,6 +524,8 @@
   "ui.attachment.file_prioritized": "File :name is first in the queue.",
   "ui.attachment.invalid_empty": "The file is empty.",
   "ui.attachment.remove_invalid": "Remove the files marked with errors.",
+  "ui.attachment.remove_invalid_files": "Remove invalid files",
+  "ui.attachment.invalid_files_removed": "Invalid files removed · :count",
   "ui.attachment.required": "Choose at least one file.",
   "ui.attachment.sending": "Uploading file :current of :total · :name",
   "ui.attachment.upload_result": "Added :sent of :total files.",

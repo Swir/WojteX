@@ -524,6 +524,8 @@
   "ui.attachment.file_prioritized": "Plik :name jest pierwszy w kolejce.",
   "ui.attachment.invalid_empty": "Plik jest pusty.",
   "ui.attachment.remove_invalid": "Usuń z kolejki pliki oznaczone błędem.",
+  "ui.attachment.remove_invalid_files": "Usuń nieprawidłowe pliki",
+  "ui.attachment.invalid_files_removed": "Usunięto nieprawidłowe pliki · :count",
   "ui.attachment.required": "Wybierz co najmniej jeden plik.",
   "ui.attachment.sending": "Wysyłanie pliku :current z :total · :name",
   "ui.attachment.upload_result": "Dodano :sent z :total plików.",
