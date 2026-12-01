@@ -659,6 +659,7 @@
   "ui.assistant.applied": "Zapisano zmianę tematu.",
   "ui.assistant.open_topic": "Otwórz dyskusję",
   "ui.assistant.draft": "Szkic odpowiedzi",
+  "ui.assistant.include_draft": "Przygotuj też szkic odpowiedzi",
   "ui.assistant.reset_draft": "Przywróć szkic AI",
   "ui.assistant.use_draft": "Użyj w odpowiedzi",
   "ui.assistant.use_draft_with_post": "Użyj z linkiem do wpisu",

@@ -69,6 +69,7 @@ class ForumAssistantTest extends TestCase
             $this->assertFalse($body['stream']);
             $this->assertArrayNotHasKey('tools', $body);
             $this->assertSame(['none', 'pin', 'lock'], $body['format']['properties']['action']['enum']);
+            $this->assertContains('draft', $body['format']['required']);
             $context = json_decode($body['messages'][1]['content'], true, 512, JSON_THROW_ON_ERROR);
             $this->assertSame($excerpts, $context['sampled_posts']);
             $this->assertSame(9, $context['total_posts']);
@@ -88,6 +89,29 @@ class ForumAssistantTest extends TestCase
         $this->patchJson('/api/threads/'.$topic, ['is_pinned' => true])->assertOk();
         $this->assertDatabaseHas('threads', ['id' => $topic, 'is_pinned' => true]);
         $this->assertDatabaseHas('audit_logs', ['action' => 'thread.moderated', 'user_id' => $admin->id]);
+    }
+
+    public function test_review_can_skip_the_reply_draft(): void
+    {
+        $admin = User::factory()->create(['role' => 'admin']);
+        $topic = $this->topic($admin, $this->category('Help'), 'Public discussion');
+        $review = ['action' => 'pin', 'summary' => 'A concise overview.', 'reason' => 'A reusable guide.'];
+        Http::fake([self::MODEL_URL => function (ModelRequest $request) use ($review) {
+            $format = $request->data()['format'];
+            $this->assertArrayNotHasKey('draft', $format['properties']);
+            $this->assertSame(['action', 'summary', 'reason'], $format['required']);
+
+            return Http::response(['done' => true, 'message' => ['content' => json_encode($review, JSON_THROW_ON_ERROR)]]);
+        }]);
+
+        $url = $this->reviewUrl($topic);
+        $this->actingAs($admin)->postJson($url, ['include_draft' => 'invalid'])->assertUnprocessable();
+        Http::assertNothingSent();
+        $this->postJson($url, ['include_draft' => false])->assertOk()
+            ->assertJsonPath('review', $review + ['draft' => ''])
+            ->assertJsonPath('sources.0.excerpt', 'Original public post.');
+        Http::assertSentCount(1);
+        $this->assertDatabaseHas('threads', ['id' => $topic, 'is_pinned' => false]);
     }
 
     public function test_invalid_model_outputs_and_revoked_access_fail_closed(): void
