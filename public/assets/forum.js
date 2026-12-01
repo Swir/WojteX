@@ -2966,7 +2966,8 @@ function postAttachmentPicker(name, required = false, slots = maxPostAttachments
             ${required ? '' : `<small>${tx('ui.drafts.file_help')}</small>`}
         </label>
         <p class="wx-attachment-status" data-attachment-status role="status">${tx('ui.attachment.slots', {count: slots})}</p>
-        <ul class="wx-attachment-selection" data-attachment-queue hidden></ul>
+        <ol class="wx-attachment-selection" data-attachment-queue role="list" hidden></ol>
+        <p class="sr-only" data-attachment-order-status role="status"></p>
         <p id="${errorId}" data-attachment-error role="alert"></p>
     </div>`;
 }
@@ -2990,9 +2991,11 @@ function renderPostAttachmentQueue(picker, statusMessage = '') {
     const input = $('[data-post-attachment]', picker);
     const slots = Number(picker.dataset.slots);
     list.hidden = !queue.length;
-    list.innerHTML = queue.map(({file, key, invalid, error, imageMime}) => `<li>
+    $('[data-attachment-order-status]', picker).textContent = '';
+    list.innerHTML = queue.map(({file, key, invalid, error, imageMime}, index) => `<li tabindex="-1">
         <div><span>${e(attachmentSelectionLabel(file))}</span>
         ${invalid || error ? `<small class="wx-attachment-file-error">${e(invalid || error)}</small>` : ''}</div>
+        ${queue.length > 1 ? `<button type="button" class="button button-small button-ghost" data-action="prioritize-post-attachment" data-key="${key}" aria-label="${tx('ui.attachment.prioritize_file', {name: file.name})}" ${uploading || index === 0 ? 'disabled' : ''}>${tx('ui.attachment.send_first')}</button>` : ''}
         <button type="button" class="button button-small button-ghost" data-action="remove-post-attachment" data-key="${key}" aria-label="${tx('ui.attachment.remove_file', {name: file.name})}" ${uploading ? 'disabled' : ''}>${tx('ui.common.delete')}</button>
         ${!uploading && !invalid && imageMime ? `<details class="wx-queued-image" data-queued-image="${key}">
             <summary aria-label="${tx('ui.attachment.preview_label', {name: file.name})}">${tx('ui.attachment.preview')}</summary>
@@ -3031,6 +3034,24 @@ function addPostAttachments(input, files) {
     }
     feedback.textContent = '';
     renderPostAttachmentQueue(picker);
+}
+
+function prioritizePostAttachment(button) {
+    const picker = button.closest('.wx-attachment-picker');
+    const input = $('[data-post-attachment]', picker);
+    if (picker.dataset.uploading === '1' || input.form.dataset.busy === '1') return;
+    const queue = postAttachmentQueue(picker);
+    const index = queue.findIndex(item => item.key === button.dataset.key);
+    if (index <= 0) return;
+    const [entry] = queue.splice(index, 1);
+    queue.unshift(entry);
+    const row = button.closest('li');
+    const list = row.parentElement;
+    $('[data-action="prioritize-post-attachment"]', list.firstElementChild).disabled = false;
+    list.prepend(row);
+    button.disabled = true;
+    row.focus();
+    $('[data-attachment-order-status]', picker).textContent = tr('ui.attachment.file_prioritized', {name: entry.file.name});
 }
 
 async function loadQueuedImagePreview(details) {
@@ -3745,6 +3766,7 @@ case 'edit-post':editPostModal(id);break;
 case 'refresh-edit-source':await refreshEditSource(button);break;
 case 'attach-post':attachmentModal(id);break;
 case 'preview-attachment':previewAttachment(button);break;
+case 'prioritize-post-attachment':prioritizePostAttachment(button);break;
 case 'remove-post-attachment': {
     const picker = button.closest('.wx-attachment-picker');
     const queue = postAttachmentQueue(picker);
@@ -3894,7 +3916,7 @@ document.addEventListener('click', async event => {
         'change-password', 'close-dialog', 'close-on-nav', 'new-topic', 'discard-draft', 'overwrite-draft',
         'quick-search', 'thread-post-search', 'thread-post-search-result', 'thread-attachments', 'thread-attachment-post',
         'sort', 'page', 'post-jump', 'quote', 'edit-post', 'attach-post', 'preview-attachment',
-        'remove-post-attachment', 'delete-post', 'delete-thread', 'delete-shout', 'format', 'editor-preview',
+        'remove-post-attachment', 'prioritize-post-attachment', 'delete-post', 'delete-thread', 'delete-shout', 'format', 'editor-preview',
         'copy-code', 'wrap-code', 'message-reply', 'mailbox-conversation', 'admin-tab', 'ban-user', 'group-delete',
         'new-category', 'edit-category', 'category-visibility',
     ];
