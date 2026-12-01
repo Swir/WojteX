@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.1.0-beta.3 — 2026-12-01
+
 - When the assistant reviews a selected post, optionally include a direct link to that post in the reply draft.
 - Copy an assistant topic review with its sample size, recommendation and links to the posts it used.
 - Copy links to the files currently displayed in the discussion’s attachment list.
