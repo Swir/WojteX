@@ -1434,6 +1434,7 @@ const assistantReviews = new WeakMap();
 const assistantBriefings = new WeakMap();
 const assistantAnswers = new WeakMap();
 const assistantQuestionDrafts = new WeakMap();
+const assistantDraftPreferences = new Map();
 const assistantMetricLabels = {
     new_topics_7d: 'ui.assistant.new_topics',
     new_topics_previous_7d: 'ui.assistant.previous_topics',
@@ -1575,6 +1576,7 @@ async function loadAdminAssistant(overview, focusCategory = false) {
         const reviewForm = $('[data-form="assistant-review"]', overview);
         if (reviewForm && data.selected_post_id) setAssistantReviewPost(reviewForm, String(data.selected_post_id));
         reviewForm?.elements.topic.addEventListener('change', () => changeAssistantReviewTarget(reviewForm));
+        if (reviewForm) bindAssistantDraftPreference(reviewForm.elements.include_draft);
         if (focusCategory) $('#assistant-category', overview)?.focus({preventScroll: true});
     } catch (error) {
         if (error.status === 401 || error.status === 403) assistantQuestionDrafts.delete(overview);
@@ -1582,6 +1584,30 @@ async function loadAdminAssistant(overview, focusCategory = false) {
             <button class="button button-secondary" type="button" data-action="assistant-retry">${tx('ui.common.retry')}</button>
             ${categoryId ? `<button class="button button-ghost" type="button" data-action="assistant-category-clear">${tx('ui.follow.all_categories')}</button>` : ''}`;
     }
+}
+
+function bindAssistantDraftPreference(option) {
+    const account = state.user?.id;
+    if (!account) return;
+    const key = `wojtex.assistant.include-draft.v1.${account}`;
+    let includeDraft = assistantDraftPreferences.get(account);
+    if (includeDraft === undefined) {
+        try {
+            includeDraft = sessionStorage.getItem(key) !== '0';
+        } catch (_) {
+            includeDraft = true;
+        }
+    }
+    option.checked = includeDraft;
+    option.addEventListener('change', () => {
+        assistantDraftPreferences.set(account, option.checked);
+        try {
+            if (option.checked) sessionStorage.removeItem(key);
+            else sessionStorage.setItem(key, '0');
+        } catch (_) {
+            // Keep the setting in memory when browser storage is unavailable.
+        }
+    });
 }
 
 function changeAssistantCategory(overview, category) {
