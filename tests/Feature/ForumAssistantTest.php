@@ -36,12 +36,16 @@ class ForumAssistantTest extends TestCase
         Http::fake();
 
         $this->getJson(self::OVERVIEW)->assertUnauthorized();
+        $this->getJson('/api/threads/'.$open)->assertOk()->assertJsonPath('can_review_with_assistant', false);
         $this->postJson($this->reviewUrl($open))->assertUnauthorized();
         $this->actingAs($staff)->getJson(self::OVERVIEW)->assertForbidden();
+        $this->getJson('/api/threads/'.$open)->assertOk()->assertJsonPath('can_review_with_assistant', false);
         $this->postJson($this->reviewUrl($open))->assertForbidden();
         $this->actingAs($admin)->getJson(self::OVERVIEW.'?topic='.$hidden)->assertOk()
             ->assertJsonPath('selected', null)->assertJsonPath('unanswered.0.id', $open)
             ->assertJsonPath('recent.0.id', $open)->assertDontSee('Internal roadmap');
+        $this->getJson('/api/threads/'.$open)->assertOk()->assertJsonPath('can_review_with_assistant', true);
+        $this->getJson('/api/threads/'.$hidden)->assertOk()->assertJsonPath('can_review_with_assistant', false);
         $this->postJson($this->reviewUrl($hidden))->assertNotFound();
         Http::assertNothingSent();
     }
@@ -119,6 +123,10 @@ class ForumAssistantTest extends TestCase
             'action' => 'none', 'summary' => 'Summary.', 'reason' => 'Reason.', 'draft' => '',
         ], JSON_THROW_ON_ERROR)]])]);
         $url = $this->reviewUrl($topic);
+        $this->actingAs($admin)->getJson(self::OVERVIEW.'?topic='.$topic.'&post='.$ids[1])->assertOk()
+            ->assertJsonPath('selected.id', $topic)->assertJsonPath('selected_post_id', $ids[1])->assertDontSee('Reply 2');
+        $this->getJson(self::OVERVIEW.'?topic='.$topic.'&post='.$unrelated)->assertOk()
+            ->assertJsonPath('selected.id', $topic)->assertJsonPath('selected_post_id', null);
         $this->actingAs($admin)->postJson($url, ['post_id' => $unrelated])->assertNotFound();
         $this->postJson($url, ['post_id' => 0])->assertUnprocessable();
         Http::assertNothingSent();
