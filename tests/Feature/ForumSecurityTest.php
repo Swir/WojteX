@@ -1298,6 +1298,8 @@ class ForumSecurityTest extends TestCase
             ]);
         };
         $matching = $attach($first, 'plan%_v1.png', 'image/png');
+        $uploadedAt = '2020-04-05 13:15:00';
+        DB::table('attachments')->where('id', $matching)->update(['created_at' => $uploadedAt]);
         $attach($other, 'plan%_v1-private-to-another-thread.png', 'image/png');
         $ordered = [$matching];
         for ($index = 1; $index <= 12; $index++) {
@@ -1324,7 +1326,10 @@ class ForumSecurityTest extends TestCase
         $this->getJson($oldestUrl.'&before='.$ordered[11].'&before_size=21')
             ->assertUnprocessable()->assertJsonValidationErrors('before_size');
         $this->getJson($url.'?before='.$ordered[1])->assertOk()->assertExactJson([
-            'data' => [['id' => $matching, 'post_id' => $first, 'name' => 'plan%_v1.png', 'size' => 21, 'previewable' => true]],
+            'data' => [[
+                'id' => $matching, 'post_id' => $first, 'name' => 'plan%_v1.png', 'size' => 21, 'previewable' => true,
+                'author' => $author->name, 'uploaded_at' => $uploadedAt,
+            ]],
             'next_before' => null,
         ]);
         $this->getJson($url.'?q='.rawurlencode('%_'))->assertOk()->assertJsonCount(1, 'data')
@@ -1332,6 +1337,7 @@ class ForumSecurityTest extends TestCase
         $authorQuery = '?sort=oldest&q=plan&kind=other&author='.rawurlencode('%_');
         $authorMatches = $this->getJson($url.$authorQuery)->assertOk()->assertJsonPath('next_before', null);
         $this->assertSame([$ordered[12], $new], array_column($authorMatches->json('data'), 'id'));
+        $this->assertSame([$replyAuthor->name, $replyAuthor->name], array_column($authorMatches->json('data'), 'author'));
         $this->getJson($url.'?author='.rawurlencode($author->name))->assertOk()->assertJsonCount(12, 'data')
             ->assertJsonPath('next_before', null);
         $this->getJson($url.'?author=a')->assertUnprocessable()->assertJsonValidationErrors('author');

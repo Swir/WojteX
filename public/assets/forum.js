@@ -2808,20 +2808,27 @@ async function loadThreadAttachments(form, {term, author, kind, sort}, cursor = 
         const result = await request(`/api/threads/${thread}/attachments?${query}`, {signal: controller.signal});
         if (!active()) return;
         const previous = list.children.length;
-        list.insertAdjacentHTML('beforeend', result.data.map(file => `<li data-attachment-link-row>
-            <div class="wx-thread-attachment-links">
-                <a class="attachment" href="/attachments/${Number(file.id)}" target="_blank" rel="noopener noreferrer">${icon('download')}${e(file.name)} <span class="muted">(${e(formatBytes(file.size))})</span></a>
-                <a class="button button-small button-ghost" href="#/thread/${thread}?post=${Number(file.post_id)}" aria-label="${tx('ui.attachment.thread_source_label', {name: file.name})}" data-action="thread-attachment-post" data-id="${Number(file.post_id)}">${tx('ui.attachment.thread_source')}${icon('arrow-up-right')}</a>
-                ${attachmentCopyButton(file.name)}
-            </div>
-            <p class="wx-attachment-copy-status" data-attachment-copy-status role="status"></p>
-            ${file.previewable ? `<details data-thread-attachment-preview="${Number(file.id)}">
-                <summary>${tx('ui.attachment.preview')}</summary>
-                <div class="wx-attachment-preview">
-                    ${attachmentPreviewImage(file.name, true)}
+        list.insertAdjacentHTML('beforeend', result.data.map(file => {
+            const uploaded = parseDate(file.uploaded_at);
+            return `<li data-attachment-link-row>
+                <div class="wx-thread-attachment-links">
+                    <a class="attachment" href="/attachments/${Number(file.id)}" target="_blank" rel="noopener noreferrer">${icon('download')}${e(file.name)} <span class="muted">(${e(formatBytes(file.size))})</span></a>
+                    <a class="button button-small button-ghost" href="#/thread/${thread}?post=${Number(file.post_id)}" aria-label="${tx('ui.attachment.thread_source_label', {name: file.name})}" data-action="thread-attachment-post" data-id="${Number(file.post_id)}">${tx('ui.attachment.thread_source')}${icon('arrow-up-right')}</a>
+                    ${attachmentCopyButton(file.name)}
                 </div>
-            </details>` : ''}
-        </li>`).join(''));
+                <p class="wx-thread-attachment-meta">
+                    ${file.author ? highlightSearchText(file.author, author) : tx('ui.user.fallback')}
+                    ${uploaded ? ` · <time datetime="${uploaded.toISOString()}" title="${tx('ui.attachment.thread_uploaded_at')}">${e(dateTitle(file.uploaded_at))}</time>` : ''}
+                </p>
+                <p class="wx-attachment-copy-status" data-attachment-copy-status role="status"></p>
+                ${file.previewable ? `<details data-thread-attachment-preview="${Number(file.id)}">
+                    <summary>${tx('ui.attachment.preview')}</summary>
+                    <div class="wx-attachment-preview">
+                        ${attachmentPreviewImage(file.name, true)}
+                    </div>
+                </details>` : ''}
+            </li>`;
+        }).join(''));
         const shown = list.children.length;
         if (shown !== previous) refreshThreadAttachmentCopy(form, shown > 0);
         status.textContent = shown ? tr('ui.attachment.thread_shown', {count: count(shown)})
