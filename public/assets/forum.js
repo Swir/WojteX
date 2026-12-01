@@ -1925,11 +1925,14 @@ async function reviewAssistantTopic(form, id) {
             ${action ? `<button type="button" class="button button-secondary" data-action="assistant-apply">${tx('ui.assistant.review_action')}</button>` : ''}
             <a class="button button-ghost" href="#/thread/${Number(thread.id)}">${tx('ui.assistant.open_topic')}</a>
             <button type="button" class="button button-secondary" data-action="assistant-copy-review">${tx('ui.assistant.copy_review')}</button>
-            ${review.draft ? `<label class="field wx-assistant-draft"><span>${tx('ui.assistant.draft')}</span>
-                <textarea rows="5" readonly>\n${e(review.draft)}</textarea></label>
-                <button type="button" class="button button-primary" data-action="assistant-use-draft">${tx('ui.assistant.use_draft')}</button>
-                ${data.focused_post_id ? `<button type="button" class="button button-secondary" data-action="assistant-use-draft" data-include-post>${tx('ui.assistant.use_draft_with_post')}</button>` : ''}
-                <button type="button" class="button button-secondary" data-action="assistant-copy">${tx('ui.assistant.copy')}</button>` : ''}`;
+            ${review.draft?.trim() ? `<label class="field wx-assistant-draft"><span>${tx('ui.assistant.draft')}</span>
+                <textarea rows="5" maxlength="${editorBodyLimit}" data-assistant-draft>\n${e(review.draft)}</textarea></label>
+                <div data-assistant-draft-controls>
+                    <button type="button" class="button button-primary" data-action="assistant-use-draft">${tx('ui.assistant.use_draft')}</button>
+                    ${data.focused_post_id ? `<button type="button" class="button button-secondary" data-action="assistant-use-draft" data-include-post>${tx('ui.assistant.use_draft_with_post')}</button>` : ''}
+                    <button type="button" class="button button-secondary" data-action="assistant-copy">${tx('ui.assistant.copy')}</button>
+                    <button type="button" class="button button-ghost" data-action="assistant-reset-draft" disabled>${tx('ui.assistant.reset_draft')}</button>
+                </div>` : ''}`;
         result.hidden = false;
         $('h3', result).focus();
     } catch (error) {
@@ -1941,16 +1944,26 @@ async function reviewAssistantTopic(form, id) {
     }
 }
 
+function updateAssistantDraftActions(field) {
+    const result = field.closest('[data-assistant-result]');
+    const empty = !field.value.trim();
+    for (const button of $$('[data-assistant-draft-controls] button', result)) {
+        const unavailable = button.dataset.action === 'assistant-reset-draft' ? field.value === field.defaultValue : empty;
+        button.disabled = unavailable || button.dataset.busy === '1';
+    }
+}
+
 async function useAssistantDraft(button) {
     const result = button.closest('[data-assistant-result]');
     const entry = assistantReviews.get(result);
     if (!entry) return;
+    let text = $('[data-assistant-draft]', result).value;
+    if (!text.trim()) return;
     const id = Number(entry.data.thread.id);
     const postId = Number(entry.data.focused_post_id);
     const storage = window.WojtexDrafts;
     const key = storage?.keyFor(state.user, id);
     if (!key) throw new Error(tr('ui.drafts.unavailable'));
-    let text = $('textarea', result).value;
     if (button.hasAttribute('data-include-post') && postId) {
         const label = escapeMarkdownText(tr('ui.assistant.reply_source'));
         text += `\n\n[${label}](#/thread/${id}?post=${postId})`;
@@ -3802,10 +3815,20 @@ case 'assistant-clear-review-post': {
 }
 case 'assistant-apply':confirmAssistantReview(button);break;
 case 'assistant-use-draft':await useAssistantDraft(button);break;
+case 'assistant-reset-draft': {
+    const field = $('[data-assistant-draft]', button.closest('[data-assistant-result]'));
+    field.value = field.defaultValue;
+    field.focus();
+    break;
+}
 case 'assistant-copy': {
-    const field = $('textarea', button.closest('[data-assistant-result]'));
-    if (await writeClipboardText(field.value)) toast(tr('ui.assistant.copied'));
-    else {
+    const field = $('[data-assistant-draft]', button.closest('[data-assistant-result]'));
+    const value = field.value;
+    if (!value.trim()) break;
+    const copied = await writeClipboardText(value);
+    if (!button.isConnected) break;
+    if (copied) toast(tr('ui.assistant.copied'));
+    else if (field.value === value) {
         field.focus();
         field.select();
         toast(tr('ui.assistant.copy_selected'));
@@ -3861,7 +3884,47 @@ case 'category-visibility': {
 }
 }}
 
-document.addEventListener('click',async event=>{const button=event.target.closest('[data-action]');if(!button||button.disabled)return;if(button.tagName!=='A')event.preventDefault();if(button.dataset.busy==='1')return;const immediate=['toggle-menu','close-menu','appearance','reset-appearance','login','register','account','change-password','close-dialog','close-on-nav','new-topic','discard-draft','overwrite-draft','quick-search','thread-post-search','thread-post-search-result','thread-attachments','thread-attachment-post','sort','page','post-jump','quote','edit-post','attach-post','preview-attachment','remove-post-attachment','delete-post','delete-thread','delete-shout','format','editor-preview','copy-code','wrap-code','message-reply','mailbox-conversation','admin-tab','ban-user','group-delete','new-category','edit-category','category-visibility'];const busy=!immediate.includes(button.dataset.action);try{if(busy){button.dataset.busy='1';button.setAttribute('aria-busy','true');button.disabled=true;}await handleAction(button,event);}catch(err){toast(err.message,true);if(err.status===401){state.user=null;setUnreadMessages(0,-Infinity);authModal('login');}}finally{if(busy){button.dataset.busy='0';button.removeAttribute('aria-busy');button.disabled=false;}}});
+document.addEventListener('click', async event => {
+    const button = event.target.closest('[data-action]');
+    if (!button || button.disabled) return;
+    if (button.tagName !== 'A') event.preventDefault();
+    if (button.dataset.busy === '1') return;
+    const immediate = [
+        'toggle-menu', 'close-menu', 'appearance', 'reset-appearance', 'login', 'register', 'account',
+        'change-password', 'close-dialog', 'close-on-nav', 'new-topic', 'discard-draft', 'overwrite-draft',
+        'quick-search', 'thread-post-search', 'thread-post-search-result', 'thread-attachments', 'thread-attachment-post',
+        'sort', 'page', 'post-jump', 'quote', 'edit-post', 'attach-post', 'preview-attachment',
+        'remove-post-attachment', 'delete-post', 'delete-thread', 'delete-shout', 'format', 'editor-preview',
+        'copy-code', 'wrap-code', 'message-reply', 'mailbox-conversation', 'admin-tab', 'ban-user', 'group-delete',
+        'new-category', 'edit-category', 'category-visibility',
+    ];
+    const busy = !immediate.includes(button.dataset.action);
+    try {
+        if (busy) {
+            button.dataset.busy = '1';
+            button.setAttribute('aria-busy', 'true');
+            button.disabled = true;
+        }
+        await handleAction(button, event);
+    } catch (err) {
+        toast(err.message, true);
+        if (err.status === 401) {
+            state.user = null;
+            setUnreadMessages(0, -Infinity);
+            authModal('login');
+        }
+    } finally {
+        if (busy) {
+            button.dataset.busy = '0';
+            button.removeAttribute('aria-busy');
+            if (button.isConnected && button.closest('[data-assistant-draft-controls]')) {
+                updateAssistantDraftActions($('[data-assistant-draft]', button.closest('[data-assistant-result]')));
+            } else {
+                button.disabled = false;
+            }
+        }
+    }
+});
 
 async function submitForm(form){const type=form.dataset.form;const values=Object.fromEntries(new FormData(form).entries());switch(type){
 case 'assistant-category':
@@ -4116,6 +4179,7 @@ function clearMessageRecipients(form) {
 }
 document.addEventListener('input', event => {
     if (event.target.matches('.editor textarea')) updateEditorCounter(event.target);
+    if (event.target.matches('[data-assistant-draft]')) updateAssistantDraftActions(event.target);
     if (event.target.matches('[data-form="private-message"] [name="recipient_query"]')) clearMessageRecipients(event.target.form);
 });
 document.addEventListener('change',event=>{if(event.target.id==='locale-picker'){changeLocale(event.target);return;}if(event.target.matches('[data-form="import"] input[name=file]')){state.importPreviewOK=false;state.importFile=event.target.files[0]||null;state.importReport=null;const result=$('#import-result');if(result)result.innerHTML='';}});
