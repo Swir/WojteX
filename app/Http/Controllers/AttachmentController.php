@@ -31,12 +31,12 @@ class AttachmentController extends Controller
 
         $oldest = ($data['sort'] ?? null) === 'oldest';
         $query = DB::table('attachments')->join('posts', 'posts.id', '=', 'attachments.post_id')
+            ->leftJoin('users as post_author', 'post_author.id', '=', 'posts.user_id')
             ->whereIn('posts.thread_id', $visible->select('t.id'));
         if (ThreadSearchQuery::shouldSearch($data['q'] ?? null)) {
             ThreadSearchQuery::applyAttachmentName($query, $data['q']);
         }
         if (ThreadSearchQuery::shouldSearch($data['author'] ?? null)) {
-            $query->join('users as post_author', 'post_author.id', '=', 'posts.user_id');
             ThreadSearchQuery::applyPostAuthor($query, $data['author']);
         }
         match ($data['kind'] ?? null) {
@@ -58,7 +58,10 @@ class AttachmentController extends Controller
 
         $pageSize = 12;
         $rows = $query->orderBy('attachments.id', $oldest ? 'asc' : 'desc')->limit($pageSize + 1)
-            ->get(['attachments.id', 'attachments.post_id', 'attachments.name', 'attachments.mime', 'attachments.size']);
+            ->get([
+                'attachments.id', 'attachments.post_id', 'attachments.name', 'attachments.mime', 'attachments.size',
+                'attachments.created_at as uploaded_at', 'post_author.name as author',
+            ]);
         $page = $rows->take($pageSize);
         $last = $rows->count() > $pageSize ? $page->last() : null;
 
@@ -68,6 +71,8 @@ class AttachmentController extends Controller
                 'post_id' => (int) $file->post_id,
                 'name' => $file->name,
                 'size' => (int) $file->size,
+                'author' => $file->author,
+                'uploaded_at' => $file->uploaded_at,
                 'previewable' => Forum::canPreviewAttachment($file->mime),
             ])->values(),
             'next_before' => $last ? (int) $last->id : null,
