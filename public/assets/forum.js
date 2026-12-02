@@ -1127,6 +1127,12 @@ async function loadEditorPreview(editor) {
             link.target = '_blank';
             link.rel = 'noopener noreferrer';
         }
+        const headings = postSectionHeadings(output);
+        if (headings.length >= postContentsMinHeadings) {
+            output.prepend(postContents(headings.map((heading, index) =>
+                `<li><button type="button" class="text-button" data-action="editor-preview-section" data-id="${index}">${e(heading.textContent.trim())}</button></li>`
+            )));
+        }
         status.textContent = tr('ui.editor.preview_ready');
         status.classList.add('sr-only');
     } catch (err) {
@@ -2914,10 +2920,23 @@ function collapseLongQuotes(root) {
     }
 }
 
+const postContentsMinHeadings = 3;
+
+function postSectionHeadings(body) {
+    return $$(':scope > :is(h1, h2, h3, h4, h5, h6)', body)
+        .filter(heading => heading.textContent.trim());
+}
+
+function postContents(items) {
+    const contents = document.createElement('details');
+    contents.className = 'wx-post-contents';
+    contents.innerHTML = `<summary>${tx('ui.post.contents')}</summary><ul>${items.join('')}</ul>`;
+    return contents;
+}
+
 function addPostContents(root, threadId) {
     for (const body of $$('.post-card > .post-body', root)) {
-        const headings = $$(':scope > :is(h1, h2, h3, h4, h5, h6)', body)
-            .filter(heading => heading.textContent.trim());
+        const headings = postSectionHeadings(body);
         const occurrences = new Map();
         const post = body.closest('.post-card').id.slice(5);
         const links = headings.map(heading => {
@@ -2931,12 +2950,7 @@ function addPostContents(root, threadId) {
             const address = '#/thread/' + threadId + '?' + new URLSearchParams({post, section});
             return `<li><a class="text-button" href="${e(address)}" data-action="post-permalink">${e(title)}</a></li>`;
         });
-        if (headings.length < 3) continue;
-
-        const contents = document.createElement('details');
-        contents.className = 'wx-post-contents';
-        contents.innerHTML = `<summary>${tx('ui.post.contents')}</summary><ul>${links.join('')}</ul>`;
-        body.before(contents);
+        if (headings.length >= postContentsMinHeadings) body.before(postContents(links));
     }
 }
 
@@ -3910,6 +3924,11 @@ case 'delete-thread':confirmModal(tr('ui.topic.delete_title'),tr('ui.topic.delet
 case 'delete-shout':confirmModal(tr('ui.shout.delete_title'),tr('ui.shout.delete_body'),tr('ui.shout.delete_button'),async()=>{await request(`/api/shouts/${id}`,{method:'DELETE'});state.shouts=state.shouts.filter(s=>s.id!==id);paintShouts();closeDialog();toast(tr('ui.shout.deleted'));});break;
 case 'format':formatEditor(button);break;
 case 'editor-preview':await toggleEditorPreview(button);break;
+case 'editor-preview-section': {
+    const heading = postSectionHeadings(button.closest('[data-preview-content]'))[id];
+    if (heading) focusThreadTarget(heading);
+    break;
+}
 case 'editor-preview-retry': {
     const editor = button.closest('.editor');
     $('[data-action="editor-preview"]', editor).focus();
@@ -4037,7 +4056,7 @@ document.addEventListener('click', async event => {
         'quick-search', 'thread-post-search', 'thread-post-search-result', 'thread-attachments', 'thread-attachment-post',
         'sort', 'page', 'post-jump', 'quote', 'edit-post', 'attach-post', 'preview-attachment',
         'remove-post-attachment', 'prioritize-post-attachment', 'remove-invalid-attachments',
-        'delete-post', 'delete-thread', 'delete-shout', 'format', 'editor-preview',
+        'delete-post', 'delete-thread', 'delete-shout', 'format', 'editor-preview', 'editor-preview-section',
         'copy-code', 'wrap-code', 'message-reply', 'mailbox-conversation', 'admin-tab', 'ban-user', 'group-delete',
         'new-category', 'edit-category', 'category-visibility',
     ];

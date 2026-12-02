@@ -16,6 +16,7 @@
 - Create a Markdown task list from selected lines or insert a task from the post editor toolbar.
 - Apply strikethrough from the post editor toolbar in Markdown and BBCode.
 - Insert Markdown section headings or turn selected lines into headings from the post editor toolbar.
+- Open a draft’s table of contents in the post preview and jump to a heading before publishing.
 
 ## 0.1.0-beta.3 — 2026-12-01
 
