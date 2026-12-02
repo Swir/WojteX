@@ -127,8 +127,9 @@ class ForumController extends Controller
     public function quickSearch(Request $request)
     {
         $data = $request->validate(['q' => 'required|string|min:2|max:150']);
-        $threads = Forum::threadQuery($request->user())->select('t.id', 't.title', 't.category_id');
-        $results = ThreadSearchQuery::applyTitle($threads, $data['q'])
+        $threads = Forum::visibleThreads($request->user())->select('t.id', 't.title', 't.category_id');
+        ThreadSearchQuery::applyTitle($threads, $data['q']);
+        $results = ThreadSearchQuery::orderByTitleMatch($threads, $data['q'])
             ->orderByDesc('t.updated_at')->orderByDesc('t.id')->limit(6)->get();
 
         return response()->json(['data' => $results]);
