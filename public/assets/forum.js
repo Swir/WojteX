@@ -266,6 +266,8 @@ async function navigate() {
         ? focused.id : null;
     if (route.name !== 'messages' || mailboxSearch?.account !== state.user?.id) mailboxSearch = null;
     if (route.name !== 'messages') clearPrivateMessageReplyDrafts();
+    if (route.name !== 'thread' || threadPostSearchFilters?.thread !== route.id
+        || threadPostSearchFilters.account !== state.user?.id) threadPostSearchFilters = null;
     if (route.name !== 'thread' || threadAttachmentFilters?.thread !== route.id) threadAttachmentFilters = null;
     state.route = route;
     state.thread = null;
@@ -2693,6 +2695,7 @@ function modal(title,subtitle,content,wide=false,ico=null){flushDrafts();dialog.
 function closeDialog(){if(dialog.open)dialog.close();}
 
 let threadPostSearchRequest;
+let threadPostSearchFilters = null;
 
 function openPostJump() {
     const discussion = state.thread;
@@ -2709,6 +2712,8 @@ function openPostJump() {
 function openThreadPostSearch() {
     const thread = state.thread?.thread;
     if (!thread || dialog.open) return;
+    const remembered = threadPostSearchFilters?.thread === Number(thread.id) && threadPostSearchFilters.account === state.user?.id
+        ? threadPostSearchFilters : null;
     modal(tr('ui.thread_search.open'), thread.title, `<form data-form="thread-post-search" data-thread="${Number(thread.id)}">
         <div class="form-error" role="alert"></div>
         <div class="wx-thread-search-controls">
@@ -2720,12 +2725,34 @@ function openThreadPostSearch() {
                     <option value="newest">${tx('ui.thread_search.newest')}</option>
                 </select>
             </label>
-            <button type="submit" class="button button-primary">${icon('search')}${tx('ui.thread_search.submit')}</button>
+            <div class="wx-feed-filter-actions">
+                <button type="submit" class="button button-primary">${icon('search')}${tx('ui.thread_search.submit')}</button>
+                <button type="button" class="button button-ghost" data-action="thread-post-search-clear" hidden>${tx('ui.feed.saved_filter_clear')}</button>
+            </div>
         </div>
         <p class="wx-search-status" data-thread-search-status role="status"></p>
         <ul class="wx-thread-search-results" data-thread-search-results></ul>
         <button type="button" class="button button-secondary wx-thread-search-more" data-action="thread-post-search-more" hidden>${tx('ui.thread_search.more')}</button>
     </form>`, true, 'search');
+    if (remembered) {
+        const form = $('[data-form="thread-post-search"]', dialog);
+        form.elements.q.value = remembered.term;
+        form.elements.author.value = remembered.author;
+        form.elements.sort.value = remembered.sort;
+        form.requestSubmit();
+    }
+}
+
+function clearThreadPostSearch(form) {
+    threadPostSearchRequest?.abort();
+    threadPostSearchFilters = null;
+    form.reset();
+    $('.form-error', form).textContent = '';
+    $('[data-thread-search-status]', form).textContent = '';
+    $('[data-thread-search-results]', form).replaceChildren();
+    $('[data-action="thread-post-search-more"]', form).hidden = true;
+    $('[data-action="thread-post-search-clear"]', form).hidden = true;
+    form.elements.q.focus({preventScroll: true});
 }
 
 function highlightSearchText(text, term) {
@@ -2745,9 +2772,8 @@ async function loadThreadPostSearch(form, {term, author, sort}, cursor = null) {
     const status = $('[data-thread-search-status]', form);
     const more = $('[data-action="thread-post-search-more"]', form);
     if (cursor === null) {
-        form.dataset.query = term;
-        form.dataset.author = author;
-        form.dataset.sort = sort;
+        threadPostSearchFilters = {thread: id, account: state.user?.id, term, author, sort};
+        $('[data-action="thread-post-search-clear"]', form).hidden = false;
         list.replaceChildren();
         more.hidden = true;
     }
@@ -3788,10 +3814,13 @@ case 'thread-first-unread':
     }
     break;
 case 'thread-post-search-more': {
-    const form = button.form;
-    await loadThreadPostSearch(form, {term: form.dataset.query, author: form.dataset.author, sort: form.dataset.sort}, Number(button.dataset.cursor));
+    const filters = threadPostSearchFilters;
+    if (filters?.thread === Number(button.form.dataset.thread) && filters.account === state.user?.id) {
+        await loadThreadPostSearch(button.form, filters, Number(button.dataset.cursor));
+    }
     break;
 }
+case 'thread-post-search-clear':clearThreadPostSearch(button.form);break;
 case 'thread-attachments':await openThreadAttachments();break;
 case 'copy-attachment':await copyAttachmentLink(button);break;
 case 'copy-attachment-list':await copyThreadAttachmentLinks(button);break;
@@ -4123,7 +4152,7 @@ document.addEventListener('click', async event => {
     const immediate = [
         'toggle-menu', 'close-menu', 'appearance', 'reset-appearance', 'login', 'register', 'account',
         'change-password', 'close-dialog', 'close-on-nav', 'new-topic', 'discard-draft', 'overwrite-draft',
-        'quick-search', 'thread-post-search', 'thread-post-search-result', 'thread-attachments', 'thread-attachment-post',
+        'quick-search', 'thread-post-search', 'thread-post-search-clear', 'thread-post-search-result', 'thread-attachments', 'thread-attachment-post',
         'sort', 'page', 'post-jump', 'quote', 'edit-post', 'attach-post', 'preview-attachment',
         'remove-post-attachment', 'prioritize-post-attachment', 'remove-invalid-attachments',
         'delete-post', 'delete-thread', 'delete-shout', 'format', 'editor-preview', 'editor-preview-section',
