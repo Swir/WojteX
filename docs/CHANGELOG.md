@@ -15,6 +15,7 @@
 - Filter the discussion attachment list to PDF documents, plain text files or ZIP archives.
 - Create a Markdown task list from selected lines or insert a task from the post editor toolbar.
 - Apply strikethrough from the post editor toolbar in Markdown and BBCode.
+- Insert Markdown section headings or turn selected lines into headings from the post editor toolbar.
 
 ## 0.1.0-beta.3 — 2026-12-01
 

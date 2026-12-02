@@ -349,6 +349,8 @@
   "ui.editor.code": "Insert code",
   "ui.editor.quote": "Quote",
   "ui.editor.list": "List",
+  "ui.editor.section_heading": "Section heading",
+  "ui.editor.heading_text": "Section title",
   "ui.editor.numbered_list": "Numbered list",
   "ui.editor.task_list": "Task list",
   "ui.editor.bold_text": "bold text",

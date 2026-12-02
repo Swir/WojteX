@@ -1045,6 +1045,7 @@ function editor(name = 'body', value = '', placeholder = tr('ui.editor.placehold
             <button type="button" data-action="format" data-format="quote" aria-label="${tx('ui.editor.quote')}">${icon('quote')}</button>
             <button type="button" data-action="format" data-format="list" aria-label="${tx('ui.editor.list')}">${icon('list')}</button>
             ${format === 'markdown' ? `
+                <button type="button" data-action="format" data-format="section-heading" aria-label="${tx('ui.editor.section_heading')}" title="${tx('ui.editor.section_heading')}"><strong aria-hidden="true">H2</strong></button>
                 <button type="button" data-action="format" data-format="numbered-list" aria-label="${tx('ui.editor.numbered_list')}" title="${tx('ui.editor.numbered_list')}"><span aria-hidden="true">1.</span></button>
                 <button type="button" data-action="format" data-format="task-list" aria-label="${tx('ui.editor.task_list')}" title="${tx('ui.editor.task_list')}">${icon('check-circle')}</button>` : ''}
             <small>${format.toUpperCase()}</small>
@@ -3622,6 +3623,7 @@ const editorFormats = {
     code: {markdown: ['\n```\n', '\n```\n'], bbcode: ['\n[code]\n', '\n[/code]\n'], placeholder: 'ui.editor.code_text'},
     quote: {markdown: ['\n> ', ''], bbcode: ['\n[quote]', '\n[/quote]\n'], placeholder: 'ui.editor.quote_text'},
     list: {markdown: ['\n- ', ''], bbcode: ['\n[list]\n[*]', '\n[/list]\n'], placeholder: 'ui.editor.list_text'},
+    'section-heading': {markdown: ['## ', ''], placeholder: 'ui.editor.heading_text'},
     'numbered-list': {markdown: ['\n1. ', ''], placeholder: 'ui.editor.list_text'},
     'task-list': {markdown: ['\n- [ ] ', ''], placeholder: 'ui.editor.task_text'},
 };
@@ -3635,16 +3637,21 @@ function formatEditor(button) {
 
     const {selectionStart: start, selectionEnd: end} = area;
     const selection = area.value.slice(start, end);
-    const selected = ['numbered-list', 'task-list', 'strike'].includes(action) ? selection.trim() : selection;
+    const selected = ['numbered-list', 'task-list', 'strike', 'section-heading'].includes(action) ? selection.trim() : selection;
     const placeholder = selected ? '' : tr(format.placeholder);
     const bbcode = editor.dataset.syntax === 'bbcode';
     const markers = bbcode ? format.bbcode : format.markdown;
     if (!markers) return;
-    const [prefix, suffix] = markers;
+    let [prefix, suffix] = markers;
     let content = selected || placeholder;
     if (!bbcode && action === 'quote') content = content.replace(/\n(?=[\s\S])/g, '\n> ');
     if (!bbcode && action === 'list') content = content.replace(/\n(?=[^\S\n]*\S)/g, '\n- ');
     if (action === 'task-list') content = content.replace(/\n[^\S\n]*(?=\S)/gu, prefix);
+    if (action === 'section-heading') {
+        content = content.replace(/\n[^\S\n]*(?=\S)/gu, '\n' + prefix);
+        if (start > 0 && area.value[start - 1] !== '\n') prefix = '\n' + prefix;
+        if (end < area.value.length && area.value[end] !== '\n') suffix = '\n' + suffix;
+    }
     if (action === 'numbered-list') {
         let number = 1;
         content = content.replace(/\n[^\S\n]*(?=\S)/gu, () => `\n${++number}. `);
