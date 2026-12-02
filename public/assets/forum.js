@@ -2776,7 +2776,10 @@ async function openThreadAttachments() {
             </div>
         </div>
         <p class="wx-search-status" data-thread-attachment-status role="status"></p>
-        <button type="button" class="button button-ghost wx-thread-search-more" data-action="copy-attachment-list" hidden>${icon('link')}${tx('ui.attachment.thread_copy_links')}</button>
+        <div class="wx-attachment-actions">
+            <button type="button" class="button button-ghost" data-action="copy-attachment-list" hidden>${icon('link')}${tx('ui.attachment.thread_copy_links')}</button>
+            <button type="button" class="button button-ghost" data-action="copy-attachment-list" data-copy-format="markdown" hidden>${tx('ui.attachment.thread_copy_markdown')}</button>
+        </div>
         <div data-thread-attachment-copy-field hidden>
             <label class="field wx-attachment-copy-field"><span>${tx('ui.attachment.thread_link_addresses')}</span><textarea readonly rows="4"></textarea></label>
         </div>
@@ -2793,7 +2796,7 @@ async function openThreadAttachments() {
 }
 
 function refreshThreadAttachmentCopy(form, hasFiles) {
-    $('[data-action="copy-attachment-list"]', form).hidden = !hasFiles;
+    for (const button of $$('[data-action="copy-attachment-list"]', form)) button.hidden = !hasFiles;
     $('[data-thread-attachment-copy-field]', form).hidden = true;
     $('[data-thread-attachment-copy-status]', form).textContent = '';
 }
@@ -2804,8 +2807,20 @@ async function copyThreadAttachmentLinks(button) {
     const first = list.firstElementChild;
     const total = list.children.length;
     if (!total) return;
-    const value = $$('a.attachment', list).map(link => link.href).join('\n');
-    const copied = await writeClipboardText(value);
+    const markdown = button.dataset.copyFormat === 'markdown';
+    const value = $$('a.attachment', list).map(link => {
+        if (!markdown) return link.href;
+        const name = escapeMarkdownText(link.dataset.attachmentName.replace(/[\r\n]+/g, ' ')).replaceAll('&', '\\&');
+        return `- [${name}](<${link.href}>)`;
+    }).join('\n');
+    const otherButtons = $$('[data-action="copy-attachment-list"]', form).filter(control => control !== button);
+    otherButtons.forEach(control => { control.disabled = true; });
+    let copied;
+    try {
+        copied = await writeClipboardText(value);
+    } finally {
+        otherButtons.forEach(control => { control.disabled = false; });
+    }
     if (!form.isConnected || !dialog.open || list.firstElementChild !== first || list.children.length !== total) return;
     const fallback = $('[data-thread-attachment-copy-field]', form);
     if (copied && fallback.contains(document.activeElement)) button.focus();
@@ -2813,6 +2828,8 @@ async function copyThreadAttachmentLinks(button) {
     $('[data-thread-attachment-copy-status]', form).textContent = tr(copied
         ? 'ui.attachment.thread_links_copied' : 'ui.attachment.thread_links_selected');
     if (!copied) {
+        $('label > span', fallback).textContent = tr(markdown
+            ? 'ui.attachment.thread_markdown_addresses' : 'ui.attachment.thread_link_addresses');
         const field = $('textarea', fallback);
         field.value = value;
         field.focus();
@@ -2866,7 +2883,7 @@ async function loadThreadAttachments(form, {term, author, kind, sort}, cursor = 
                 : authorLabel;
             return `<li data-attachment-link-row>
                 <div class="wx-thread-attachment-links">
-                    <a class="attachment" href="/attachments/${Number(file.id)}" target="_blank" rel="noopener noreferrer">${icon('download')}${e(file.name)} <span class="muted">(${e(formatBytes(file.size))})</span></a>
+                    <a class="attachment" href="/attachments/${Number(file.id)}" data-attachment-name="${e(file.name)}" target="_blank" rel="noopener noreferrer">${icon('download')}${e(file.name)} <span class="muted">(${e(formatBytes(file.size))})</span></a>
                     <a class="button button-small button-ghost" href="#/thread/${thread}?post=${Number(file.post_id)}" aria-label="${tx('ui.attachment.thread_source_label', {name: file.name})}" data-action="thread-attachment-post" data-id="${Number(file.post_id)}">${tx('ui.attachment.thread_source')}${icon('arrow-up-right')}</a>
                     ${attachmentCopyButton(file.name)}
                 </div>
