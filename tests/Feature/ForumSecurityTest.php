@@ -1380,8 +1380,12 @@ class ForumSecurityTest extends TestCase
         }
         $empty = $attach($posts[1], 'plan-empty.txt', 0);
         $attach($posts[2], 'plan-image.png', 16384, 'image/png');
+        $pdf = $attach($posts[2], 'plan-reference.PDF', 16384, 'application/pdf');
+        $zip = $attach($posts[3], 'plan-archive.ZIP', 16384, 'application/zip');
+        $zipWindows = $attach($posts[3], 'plan-windows.zip', 16384, 'application/x-zip-compressed');
         $attach($posts[3], 'other-name.txt', 16384);
-        $url = '/api/threads/'.$thread.'/attachments?sort=largest&q=plan&kind=other';
+        $attachments = '/api/threads/'.$thread.'/attachments';
+        $url = $attachments.'?sort=largest&q=plan&kind=text';
 
         $firstPage = $this->getJson($url)->assertOk()->assertJsonCount(12, 'data')
             ->assertJsonPath('next_before', $tied[1])->assertJsonPath('next_before_size', 2048);
@@ -1395,6 +1399,10 @@ class ForumSecurityTest extends TestCase
         $this->getJson($url.'&before='.$large)->assertUnprocessable()->assertJsonValidationErrors('before_size');
         $this->getJson($url.'&before_size=0')->assertUnprocessable()->assertJsonValidationErrors('before');
         $this->getJson($url.'&before='.$empty.'&before_size=0')->assertOk()->assertJsonCount(0, 'data');
+        $this->getJson($attachments.'?q=plan&kind=pdf')->assertOk()->assertJsonCount(1, 'data')
+            ->assertJsonPath('data.0.id', $pdf);
+        $archives = $this->getJson($attachments.'?kind=zip&sort=oldest')->assertOk()->assertJsonPath('next_before', null);
+        $this->assertSame([$zip, $zipWindows], array_column($archives->json('data'), 'id'));
     }
 
     public function test_private_attachment_download_requires_category_access(): void

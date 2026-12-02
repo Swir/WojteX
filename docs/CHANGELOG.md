@@ -12,6 +12,7 @@
 - Show the post author and upload date for each discussion attachment, with the matching author name highlighted during search.
 - Filter the attachment list by choosing a post author directly from a result.
 - Remember the assistant’s reply draft setting for each administrator in the current browser tab.
+- Filter the discussion attachment list to PDF documents, plain text files or ZIP archives.
 
 ## 0.1.0-beta.3 — 2026-12-01
 
