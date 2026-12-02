@@ -349,6 +349,8 @@
   "ui.editor.code": "Wstaw kod",
   "ui.editor.quote": "Cytat",
   "ui.editor.list": "Lista",
+  "ui.editor.section_heading": "Nagłówek sekcji",
+  "ui.editor.heading_text": "Tytuł sekcji",
   "ui.editor.numbered_list": "Lista numerowana",
   "ui.editor.task_list": "Lista zadań",
   "ui.editor.bold_text": "pogrubiony tekst",
