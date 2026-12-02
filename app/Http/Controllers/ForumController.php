@@ -91,7 +91,7 @@ class ForumController extends Controller
             abort_unless($user, 401, __('server.following_login'));
             ThreadFollows::filter($query, (int) $user->id, $unread);
         }
-        if ($sort === 'unanswered') $query->whereRaw('(SELECT COUNT(*) FROM posts WHERE posts.thread_id=t.id) = 1');
+        if ($sort === 'unanswered') Forum::withOpeningPostOnly($query);
         if ($bookmarked && $sort === 'recently_saved') {
             $query->orderByDesc('saved_bookmark.created_at')->orderByDesc('saved_bookmark.id');
         } else {

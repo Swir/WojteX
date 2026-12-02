@@ -138,6 +138,14 @@ class ForumService
         return DB::table('threads as t')->whereIn('t.category_id', self::visibleCategoryIds($user));
     }
 
+    public static function withOpeningPostOnly(Builder $threads): Builder
+    {
+        $posts = DB::table('posts')->selectRaw('1')->whereColumn('posts.thread_id', 't.id');
+
+        return $threads->whereExists($posts)
+            ->whereNotExists((clone $posts)->offset(1)->limit(1));
+    }
+
     public static function threadQuery(?User $user): Builder
     {
         return self::visibleThreads($user)

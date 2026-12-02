@@ -21,6 +21,7 @@
 - Toggle the post preview from the keyboard with Ctrl or Command and Shift+Enter.
 - Copy the displayed attachments as Markdown links labeled with their filenames.
 - Remove one search from quick search history and keep the other entries.
+- Speed up the unanswered topics filter by checking for an opening post and at most one reply.
 
 ## 0.1.0-beta.3 — 2026-12-01
 

@@ -152,6 +152,29 @@ class ForumSecurityTest extends TestCase
         $this->assertSame([$pinned, $sameSecond, $newer, $older], array_column($newest->json('data'), 'id'));
     }
 
+    public function test_unanswered_topics_only_include_visible_threads_with_one_post(): void
+    {
+        $author = $this->user();
+        $category = $this->category();
+        [$pinned] = $this->thread($author, $category, 'Pinned guide question');
+        [$locked] = $this->thread($author, $category, 'Locked guide question', true);
+        [$answered] = $this->thread($author, $category, 'Answered guide question');
+        [, $opening] = $this->thread($author, $category, 'Empty guide question');
+        $this->thread($author, $category, 'Unrelated topic');
+        $this->thread($author, $this->category(), 'Guide question in another category');
+        $this->thread($author, $this->category(true), 'Private guide question');
+        $this->makePost($author, $answered, 'The first reply.');
+        DB::table('posts')->where('id', $opening)->delete();
+        DB::table('threads')->where('id', $pinned)->update(['is_pinned' => true]);
+
+        $url = '/api/threads?sort=unanswered';
+        $result = $this->getJson($url.'&category='.$category.'&q=guide')->assertOk()->assertJsonPath('total', 2);
+        $this->assertSame([$pinned, $locked], array_column($result->json('data'), 'id'));
+        $this->assertSame([0, 0], array_column($result->json('data'), 'replies_count'));
+        $this->getJson($url.'&q=private')->assertOk()->assertJsonPath('total', 0);
+        $this->getJson($url.'&q=empty')->assertOk()->assertJsonPath('total', 0);
+    }
+
     /**
      * Native PHPUnit/PDO qualification gate for the batched 40-post response.
      * This test is intentionally not counted PASS on a PHP without pdo_sqlite.
