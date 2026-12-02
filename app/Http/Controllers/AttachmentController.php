@@ -17,7 +17,7 @@ class AttachmentController extends Controller
         $data = $request->validate([
             'q' => 'nullable|string|max:150',
             'author' => 'nullable|string|min:2|max:50',
-            'kind' => 'nullable|string|in:images,other',
+            'kind' => 'nullable|string|in:images,other,pdf,text,zip',
             'sort' => 'nullable|string|in:recent,oldest,largest',
             'before' => 'nullable|required_with:before_size|integer|min:1',
             'before_size' => [
@@ -42,6 +42,9 @@ class AttachmentController extends Controller
         match ($data['kind'] ?? null) {
             'images' => $query->whereIn('attachments.mime', Forum::PREVIEWABLE_ATTACHMENT_MIMES),
             'other' => $query->whereNotIn('attachments.mime', Forum::PREVIEWABLE_ATTACHMENT_MIMES),
+            'pdf' => $query->where('attachments.mime', 'application/pdf'),
+            'text' => $query->where('attachments.mime', 'text/plain'),
+            'zip' => $query->whereIn('attachments.mime', ['application/zip', 'application/x-zip-compressed', 'application/x-zip']),
             default => null,
         };
         if ($largest) {

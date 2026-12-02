@@ -2738,6 +2738,9 @@ async function openThreadAttachments() {
                 <select name="kind">
                     <option value="">${tx('ui.attachment.thread_all_files')}</option>
                     <option value="images">${tx('ui.attachment.thread_images')}</option>
+                    <option value="pdf">${tx('ui.attachment.thread_pdf')}</option>
+                    <option value="text">${tx('ui.attachment.thread_text')}</option>
+                    <option value="zip">${tx('ui.attachment.thread_zip')}</option>
                     <option value="other">${tx('ui.attachment.thread_other_files')}</option>
                 </select>
             </label>
