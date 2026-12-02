@@ -120,13 +120,16 @@ class ForumReadLiveAuthorizationTest extends TestCase
             ->assertJsonCount(0, 'categories');
     }
 
-    public function test_quick_search_returns_at_most_six_literal_title_matches_without_post_content(): void
+    public function test_quick_search_ranks_exact_and_prefix_title_matches_before_newer_contains_matches(): void
     {
         [, $threadId] = $this->fixture();
         $thread = (array) DB::table('threads')->where('id', $threadId)->first();
         DB::table('categories')->where('id', $thread['category_id'])->update(['is_private' => false]);
         DB::table('threads')->where('id', $threadId)->update(['title' => '100% complete']);
         unset($thread['id']);
+        DB::table('threads')->insert(array_replace($thread, [
+            'slug' => 'exact-progress-title', 'title' => '100%', 'updated_at' => '2020-01-01 00:00:00',
+        ]));
         for ($i = 1; $i <= 8; $i++) {
             DB::table('threads')->insert(array_replace($thread, [
                 'slug' => "progress-$i",
@@ -135,7 +138,10 @@ class ForumReadLiveAuthorizationTest extends TestCase
         }
 
         $this->getJson('/api/threads/quick-search?q=100%25')->assertOk()
-            ->assertJsonCount(6, 'data')->assertJsonPath('data.0.title', 'Progress 100% (7)')
+            ->assertJsonCount(6, 'data')->assertJsonPath('data.0.title', '100%')
+            ->assertJsonPath('data.1.title', '100% complete')
+            ->assertJsonPath('data.2.title', 'Progress 100% (7)')
+            ->assertJsonPath('data.5.title', 'Progress 100% (4)')
             ->assertJsonStructure(['data' => [['id', 'title', 'category_id']]])
             ->assertDontSee('Confidential department data.')->assertDontSee('100x complete');
         $this->getJson('/api/threads/quick-search?q=Confidential')->assertOk()->assertExactJson(['data' => []]);

@@ -38,6 +38,16 @@ final class ThreadSearchQuery
         return $threads->whereRaw("t.title LIKE ? ESCAPE '!'", [self::containsPattern($term)]);
     }
 
+    public static function orderByTitleMatch(Builder $threads, string $term): Builder
+    {
+        $literal = self::escapeLikeText($term);
+
+        return $threads->orderByRaw(
+            "CASE WHEN t.title LIKE ? ESCAPE '!' THEN 0 WHEN t.title LIKE ? ESCAPE '!' THEN 1 ELSE 2 END",
+            [$literal, $literal.'%']
+        );
+    }
+
     public static function applyPostBody(Builder $posts, string $term): Builder
     {
         return $posts->whereRaw("posts.body LIKE ? ESCAPE '!'", [self::containsPattern($term)]);
@@ -55,9 +65,14 @@ final class ThreadSearchQuery
 
     private static function containsPattern(string $term): string
     {
+        return '%'.self::escapeLikeText($term).'%';
+    }
+
+    private static function escapeLikeText(string $term): string
+    {
         // Keep '%' and '_' as actual text; otherwise an innocent search for
         // "100%" unexpectedly enumerates *all* visible threads.
         // Escape '!' first, in a single pass, so a literal escape marker works.
-        return '%'.strtr(trim($term), ['!' => '!!', '%' => '!%', '_' => '!_']).'%';
+        return strtr(trim($term), ['!' => '!!', '%' => '!%', '_' => '!_']);
     }
 }
