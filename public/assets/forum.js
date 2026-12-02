@@ -1039,6 +1039,7 @@ function editor(name = 'body', value = '', placeholder = tr('ui.editor.placehold
         <div class="editor-toolbar">
             <button type="button" data-action="format" data-format="bold" aria-label="${tx('ui.editor.bold')}" ${editorShortcut('B', 'ui.editor.bold')}><strong>B</strong></button>
             <button type="button" data-action="format" data-format="italic" aria-label="${tx('ui.editor.italic')}" ${editorShortcut('I', 'ui.editor.italic')}><em>I</em></button>
+            <button type="button" data-action="format" data-format="strike" aria-label="${tx('ui.editor.strikethrough')}" title="${tx('ui.editor.strikethrough')}"><s aria-hidden="true">S</s></button>
             <button type="button" data-action="format" data-format="link" aria-label="${tx('ui.editor.link')}" ${editorShortcut('K', 'ui.editor.link')}>${icon('link')}</button>
             <button type="button" data-action="format" data-format="code" aria-label="${tx('ui.editor.code')}">${icon('code')}</button>
             <button type="button" data-action="format" data-format="quote" aria-label="${tx('ui.editor.quote')}">${icon('quote')}</button>
@@ -3616,6 +3617,7 @@ const editorExampleUrl = 'https://example.com';
 const editorFormats = {
     bold: {markdown: ['**', '**'], bbcode: ['[b]', '[/b]'], placeholder: 'ui.editor.bold_text'},
     italic: {markdown: ['*', '*'], bbcode: ['[i]', '[/i]'], placeholder: 'ui.editor.text'},
+    strike: {markdown: ['~~', '~~'], bbcode: ['[s]', '[/s]'], placeholder: 'ui.editor.text'},
     link: {markdown: ['[', `](${editorExampleUrl})`], bbcode: [`[url=${editorExampleUrl}]`, '[/url]'], placeholder: 'ui.editor.link_text'},
     code: {markdown: ['\n```\n', '\n```\n'], bbcode: ['\n[code]\n', '\n[/code]\n'], placeholder: 'ui.editor.code_text'},
     quote: {markdown: ['\n> ', ''], bbcode: ['\n[quote]', '\n[/quote]\n'], placeholder: 'ui.editor.quote_text'},
@@ -3633,7 +3635,7 @@ function formatEditor(button) {
 
     const {selectionStart: start, selectionEnd: end} = area;
     const selection = area.value.slice(start, end);
-    const selected = action === 'numbered-list' || action === 'task-list' ? selection.trim() : selection;
+    const selected = ['numbered-list', 'task-list', 'strike'].includes(action) ? selection.trim() : selection;
     const placeholder = selected ? '' : tr(format.placeholder);
     const bbcode = editor.dataset.syntax === 'bbcode';
     const markers = bbcode ? format.bbcode : format.markdown;
@@ -3647,8 +3649,9 @@ function formatEditor(button) {
         let number = 1;
         content = content.replace(/\n[^\S\n]*(?=\S)/gu, () => `\n${++number}. `);
     }
-    const trailing = action === 'task-list' && selected ? selection.slice(selection.trimEnd().length) : '';
-    const replacement = prefix + content + suffix + trailing;
+    const leading = action === 'strike' && selected ? selection.slice(0, selection.length - selection.trimStart().length) : '';
+    const trailing = (action === 'task-list' || action === 'strike') && selected ? selection.slice(selection.trimEnd().length) : '';
+    const replacement = leading + prefix + content + suffix + trailing;
     if (area.value.length + replacement.length - (end - start) > area.maxLength) {
         toast(tr('ui.editor.format_too_long'), true);
         return;

@@ -342,6 +342,7 @@
   "ui.editor.body_label": "Post content",
   "ui.editor.bold": "Bold",
   "ui.editor.italic": "Italic",
+  "ui.editor.strikethrough": "Strikethrough",
   "ui.editor.link": "Insert link",
   "ui.editor.shortcut_hint": ":action (Ctrl or ⌘ + :key)",
   "ui.editor.format_too_long": "This formatting would exceed the post length limit.",
