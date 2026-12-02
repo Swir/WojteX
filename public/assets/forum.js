@@ -1021,6 +1021,7 @@ function quotePost(button, id, fromPointer) {
 let nextEditorId = 0;
 const editorBodyLimit = 50000;
 const editorPreviews = new WeakMap();
+const renderedEditorPreviews = new WeakMap();
 
 function editorShortcut(key, label) {
     return `data-editor-shortcut="${key.toLowerCase()}" aria-keyshortcuts="Control+${key} Meta+${key}" title="${tx('ui.editor.shortcut_hint', {action: tr(label), key})}"`;
@@ -1100,14 +1101,18 @@ async function toggleEditorPreview(button) {
 }
 
 async function loadEditorPreview(editor) {
-    const textarea = $('textarea', editor);
+    const body = $('textarea', editor).value;
+    const format = editor.dataset.syntax;
+    const rendered = renderedEditorPreviews.get(editor);
+    if (rendered?.body === body && rendered.format === format) return;
+    renderedEditorPreviews.delete(editor);
     const status = $('[data-preview-status]', editor);
     const output = $('[data-preview-content]', editor);
     const retry = $('[data-action="editor-preview-retry"]', editor);
     retry.hidden = true;
     status.classList.remove('sr-only');
     output.replaceChildren();
-    if (!textarea.value.trim()) {
+    if (!body.trim()) {
         status.textContent = tr('ui.editor.preview_empty');
         return;
     }
@@ -1117,7 +1122,7 @@ async function loadEditorPreview(editor) {
     status.textContent = tr('ui.editor.preview_loading');
     try {
         const {html} = await request('/api/posts/preview', {
-            method: 'POST', body: {body: textarea.value, format: editor.dataset.syntax}, signal: controller.signal
+            method: 'POST', body: {body, format}, signal: controller.signal
         });
         if (typeof html !== 'string') throw new Error('Invalid preview response');
         if (!editor.isConnected || editorPreviews.get(editor) !== controller) return;
@@ -1135,6 +1140,7 @@ async function loadEditorPreview(editor) {
         }
         status.textContent = tr('ui.editor.preview_ready');
         status.classList.add('sr-only');
+        renderedEditorPreviews.set(editor, {body, format});
     } catch (err) {
         if (editor.isConnected && editorPreviews.get(editor) === controller) {
             status.textContent = err.status === 429 ? err.message : tr('ui.editor.preview_failed');
