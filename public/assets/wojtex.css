@@ -82,7 +82,7 @@
 .wx-post-contents { margin-top: 16px; max-width: 85ch; border: 1px solid var(--line); border-radius: 8px; }
 .wx-post-contents summary { min-height: 44px; padding: 10px 12px; color: var(--accent); cursor: pointer; }
 .wx-post-contents ul { margin: 0; padding: 0 12px 6px; list-style: none; }
-.wx-post-contents a { display: flex; align-items: center; min-height: 44px; max-width: 100%; text-align: start; overflow-wrap: anywhere; }
+.wx-post-contents :is(a, button) { display: flex; align-items: center; min-height: 44px; max-width: 100%; text-align: start; overflow-wrap: anywhere; }
 .wx-thread-page .reaction-button{min-height:38px;min-width:50px;font-size:13px}
 .wx-thread-page .reply-panel{padding:26px 32px;scroll-margin-top:20px}
 .wx-thread-page .reply-header h3{font-size:18px}
