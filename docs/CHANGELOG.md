@@ -24,6 +24,7 @@
 - Speed up the unanswered topics filter by checking for an opening post and at most one reply.
 - Rank exact titles and titles starting with the query first in quick search suggestions.
 - Search only topic titles from the full results page while keeping category and sort filters.
+- Reopen the search within a discussion with the last submitted phrase, author and result order, or clear the filters to start again.
 
 ## 0.1.0-beta.3 — 2026-12-01
 
