@@ -63,6 +63,7 @@ class ForumController extends Controller
         $data = $request->validate([
             'category' => 'nullable|integer|min:1',
             'q' => 'nullable|string|max:150',
+            'titles_only' => 'nullable|boolean',
             'sort' => 'nullable|in:latest,newest,popular,unanswered,recently_saved',
             'page' => 'nullable|integer|min:1|max:100000',
             'bookmarked' => 'nullable|boolean',
@@ -71,6 +72,7 @@ class ForumController extends Controller
         ]);
         $sort = $data['sort'] ?? 'latest';
         $term = trim($data['q'] ?? '');
+        $titlesOnly = $request->boolean('titles_only');
         $bookmarked = $request->boolean('bookmarked');
         $user = $request->user();
         $query = Forum::threadQuery($user);
@@ -78,7 +80,11 @@ class ForumController extends Controller
         if ($term !== '') {
             // Search literal text within visible threads; SQL wildcard characters
             // supplied by visitors must not expand into accidental full scans.
-            $query = ThreadSearchQuery::apply($query, $term);
+            if ($titlesOnly) {
+                ThreadSearchQuery::applyTitle($query, $term);
+            } else {
+                ThreadSearchQuery::apply($query, $term);
+            }
         }
         if ($bookmarked) {
             abort_unless($user, 401, __('server.bookmarks_login'));
@@ -101,7 +107,7 @@ class ForumController extends Controller
         }
         $page = $query->paginate(15);
         $topics = Forum::threadsData($page->getCollection());
-        if ($term !== '' && $topics->isNotEmpty()) $topics = $this->withMatchingPosts($topics, $term, $user);
+        if ($term !== '' && !$titlesOnly && $topics->isNotEmpty()) $topics = $this->withMatchingPosts($topics, $term, $user);
 
         return response()->json(['data'=>$topics,'current_page'=>$page->currentPage(),'last_page'=>$page->lastPage(),'total'=>$page->total()]);
     }
