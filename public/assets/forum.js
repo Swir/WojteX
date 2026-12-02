@@ -1043,7 +1043,9 @@ function editor(name = 'body', value = '', placeholder = tr('ui.editor.placehold
             <button type="button" data-action="format" data-format="code" aria-label="${tx('ui.editor.code')}">${icon('code')}</button>
             <button type="button" data-action="format" data-format="quote" aria-label="${tx('ui.editor.quote')}">${icon('quote')}</button>
             <button type="button" data-action="format" data-format="list" aria-label="${tx('ui.editor.list')}">${icon('list')}</button>
-            ${format === 'markdown' ? `<button type="button" data-action="format" data-format="numbered-list" aria-label="${tx('ui.editor.numbered_list')}" title="${tx('ui.editor.numbered_list')}"><span aria-hidden="true">1.</span></button>` : ''}
+            ${format === 'markdown' ? `
+                <button type="button" data-action="format" data-format="numbered-list" aria-label="${tx('ui.editor.numbered_list')}" title="${tx('ui.editor.numbered_list')}"><span aria-hidden="true">1.</span></button>
+                <button type="button" data-action="format" data-format="task-list" aria-label="${tx('ui.editor.task_list')}" title="${tx('ui.editor.task_list')}">${icon('check-circle')}</button>` : ''}
             <small>${format.toUpperCase()}</small>
             <button type="button" class="wx-editor-preview-toggle" data-action="editor-preview" aria-controls="${previewId}" aria-expanded="false">
                 ${icon('eye')}<span>${tx('ui.editor.preview')}</span>
@@ -3619,6 +3621,7 @@ const editorFormats = {
     quote: {markdown: ['\n> ', ''], bbcode: ['\n[quote]', '\n[/quote]\n'], placeholder: 'ui.editor.quote_text'},
     list: {markdown: ['\n- ', ''], bbcode: ['\n[list]\n[*]', '\n[/list]\n'], placeholder: 'ui.editor.list_text'},
     'numbered-list': {markdown: ['\n1. ', ''], placeholder: 'ui.editor.list_text'},
+    'task-list': {markdown: ['\n- [ ] ', ''], placeholder: 'ui.editor.task_text'},
 };
 
 function formatEditor(button) {
@@ -3630,7 +3633,7 @@ function formatEditor(button) {
 
     const {selectionStart: start, selectionEnd: end} = area;
     const selection = area.value.slice(start, end);
-    const selected = action === 'numbered-list' ? selection.trim() : selection;
+    const selected = action === 'numbered-list' || action === 'task-list' ? selection.trim() : selection;
     const placeholder = selected ? '' : tr(format.placeholder);
     const bbcode = editor.dataset.syntax === 'bbcode';
     const markers = bbcode ? format.bbcode : format.markdown;
@@ -3639,11 +3642,13 @@ function formatEditor(button) {
     let content = selected || placeholder;
     if (!bbcode && action === 'quote') content = content.replace(/\n(?=[\s\S])/g, '\n> ');
     if (!bbcode && action === 'list') content = content.replace(/\n(?=[^\S\n]*\S)/g, '\n- ');
+    if (action === 'task-list') content = content.replace(/\n[^\S\n]*(?=\S)/gu, prefix);
     if (action === 'numbered-list') {
         let number = 1;
         content = content.replace(/\n[^\S\n]*(?=\S)/gu, () => `\n${++number}. `);
     }
-    const replacement = prefix + content + suffix;
+    const trailing = action === 'task-list' && selected ? selection.slice(selection.trimEnd().length) : '';
+    const replacement = prefix + content + suffix + trailing;
     if (area.value.length + replacement.length - (end - start) > area.maxLength) {
         toast(tr('ui.editor.format_too_long'), true);
         return;
