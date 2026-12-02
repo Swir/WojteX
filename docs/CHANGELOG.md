@@ -19,6 +19,7 @@
 - Open a draft’s table of contents in the post preview and jump to a heading before publishing.
 - Reopen an unchanged post preview without another request and keep the expanded table of contents.
 - Toggle the post preview from the keyboard with Ctrl or Command and Shift+Enter.
+- Copy the displayed attachments as Markdown links labeled with their filenames.
 
 ## 0.1.0-beta.3 — 2026-12-01
 
