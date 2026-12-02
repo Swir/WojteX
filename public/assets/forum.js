@@ -2454,13 +2454,13 @@ function readQuickSearchHistory() {
         return Array.isArray(terms) ? terms.filter(term => typeof term === 'string' && term.trim() && term.length <= 150)
             .slice(0, quickSearchHistoryLimit) : [];
     } catch (_) {
-        return [];
+        return null;
     }
 }
 
 function rememberQuickSearch(term) {
     if (term.length > 150) return;
-    const previous = readQuickSearchHistory().filter(value => value.toLowerCase() !== term.toLowerCase());
+    const previous = (readQuickSearchHistory() ?? []).filter(value => value.toLowerCase() !== term.toLowerCase());
     try {
         localStorage.setItem(quickSearchHistoryKey(), JSON.stringify([term, ...previous].slice(0, quickSearchHistoryLimit)));
     } catch (_) {
@@ -2470,11 +2470,42 @@ function rememberQuickSearch(term) {
 
 function renderQuickSearchHistory() {
     const section = $('[data-quick-history]', quickSearchDialog);
-    const terms = $('#quick-search-input', quickSearchDialog).value.trim() ? [] : readQuickSearchHistory();
+    const terms = $('#quick-search-input', quickSearchDialog).value.trim() ? [] : (readQuickSearchHistory() ?? []);
     section.hidden = !terms.length;
-    $('ul', section).innerHTML = terms.map(term =>
+    const list = $('ul', section);
+    list.innerHTML = terms.map(term =>
         quickSearchLink('#/search?' + new URLSearchParams({q: term}), term, 'clock')
     ).join('');
+    terms.forEach((term, index) => {
+        list.children[index].insertAdjacentHTML('beforeend',
+            `<button type="button" class="icon-button wx-search-history-remove" data-quick-remove-history="${e(JSON.stringify(term))}"
+                aria-label="${tx('ui.quick_search.remove_history_term', {term})}" title="${tx('ui.quick_search.remove_history_term', {term})}">${icon('close')}</button>`);
+    });
+}
+
+function removeQuickSearchHistoryTerm(term) {
+    const status = $('[data-quick-history-status]', quickSearchDialog);
+    const history = readQuickSearchHistory();
+    if (!history) {
+        status.textContent = tr('ui.quick_search.history_remove_failed');
+        return;
+    }
+    const index = history.indexOf(term);
+    if (index >= 0) {
+        const remaining = history.filter(value => value !== term);
+        try {
+            if (remaining.length) localStorage.setItem(quickSearchHistoryKey(), JSON.stringify(remaining));
+            else localStorage.removeItem(quickSearchHistoryKey());
+        } catch (_) {
+            status.textContent = tr('ui.quick_search.history_remove_failed');
+            return;
+        }
+    }
+    renderQuickSearchHistory();
+    const controls = $$('[data-quick-remove-history]', quickSearchDialog);
+    const next = controls[Math.min(Math.max(0, index), controls.length - 1)];
+    (next || $('#quick-search-input', quickSearchDialog)).focus();
+    status.textContent = tr('ui.quick_search.history_term_removed');
 }
 
 function clearQuickSearchHistory() {
@@ -2623,6 +2654,8 @@ quickSearchDialog.addEventListener('close', () => {
 quickSearchDialog.addEventListener('click', event => {
     if (event.target.closest('[data-quick-close]')) quickSearchDialog.close();
     if (event.target.closest('[data-quick-clear-history]')) clearQuickSearchHistory();
+    const remove = event.target.closest('[data-quick-remove-history]');
+    if (remove) removeQuickSearchHistoryTerm(JSON.parse(remove.dataset.quickRemoveHistory));
     const link = event.target.closest('[data-quick-link]');
     if (link && !event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey) {
         if (link.closest('[data-quick-history]')) rememberQuickSearch($('strong', link).textContent);
