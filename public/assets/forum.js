@@ -1050,7 +1050,8 @@ function editor(name = 'body', value = '', placeholder = tr('ui.editor.placehold
                 <button type="button" data-action="format" data-format="numbered-list" aria-label="${tx('ui.editor.numbered_list')}" title="${tx('ui.editor.numbered_list')}"><span aria-hidden="true">1.</span></button>
                 <button type="button" data-action="format" data-format="task-list" aria-label="${tx('ui.editor.task_list')}" title="${tx('ui.editor.task_list')}">${icon('check-circle')}</button>` : ''}
             <small>${format.toUpperCase()}</small>
-            <button type="button" class="wx-editor-preview-toggle" data-action="editor-preview" aria-controls="${previewId}" aria-expanded="false">
+            <button type="button" class="wx-editor-preview-toggle" data-action="editor-preview" aria-controls="${previewId}" aria-expanded="false"
+                aria-keyshortcuts="Control+Shift+Enter Meta+Shift+Enter" title="${tx('ui.editor.shortcut_hint', {action: tr('ui.editor.preview'), key: 'Shift + Enter'})}">
                 ${icon('eye')}<span>${tx('ui.editor.preview')}</span>
             </button>
         </div>
@@ -1078,8 +1079,10 @@ function updateEditorCounter(area) {
 
 function setEditorPreview(editor, open) {
     const button = $('[data-action="editor-preview"]', editor);
+    const label = tr(open ? 'ui.editor.back_to_edit' : 'ui.editor.preview');
     button.setAttribute('aria-expanded', String(open));
-    $('span', button).textContent = open ? tr('ui.editor.back_to_edit') : tr('ui.editor.preview');
+    $('span', button).textContent = label;
+    button.title = tr('ui.editor.shortcut_hint', {action: label, key: 'Shift + Enter'});
     $('textarea', editor).hidden = open;
     $('[data-editor-preview]', editor).hidden = !open;
     $$('[data-format]', editor).forEach(control => { control.disabled = open; });
@@ -4470,7 +4473,18 @@ document.addEventListener('keydown', event => {
         }
     }
     const key = event.key.toLowerCase();
-    if (event.ctrlKey !== event.metaKey && !event.altKey && !event.shiftKey && event.target.matches('.editor textarea')) {
+    const editorCommand = event.ctrlKey !== event.metaKey && !event.altKey;
+    const editor = event.target.closest('.editor');
+    if (editorCommand && editor && event.shiftKey && key === 'enter') {
+        event.preventDefault();
+        if (!event.repeat) {
+            const control = $('[data-action="editor-preview"]', editor);
+            control.focus();
+            control.click();
+        }
+        return;
+    }
+    if (editorCommand && !event.shiftKey && event.target.matches('.editor textarea')) {
         if (key === 'enter') {
             const form = event.target.form;
             const submit = form && $('[data-editor-submit]', form);
@@ -4480,7 +4494,7 @@ document.addEventListener('keydown', event => {
                 return;
             }
         }
-        const control = $$('[data-editor-shortcut]', event.target.closest('.editor'))
+        const control = $$('[data-editor-shortcut]', editor)
             .find(button => button.dataset.editorShortcut === key && !button.disabled);
         if (control) {
             event.preventDefault();
