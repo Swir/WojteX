@@ -575,7 +575,7 @@ function followingFilters(categories, categoryId, unread, term) {
     </div>`;
 }
 
-function feedFilters(collection, categories, categoryId, term) {
+function feedFilters(collection, categories, categoryId, term, titlesOnly = false) {
     const labels = {following: 'ui.follow.search', saved: 'ui.feed.saved_search', search: 'ui.feed.search_query'};
     const searchLabel = tx(labels[collection]);
     return `<form class="wx-feed-filters" data-form="${collection}-filters" role="search" aria-label="${searchLabel}">
@@ -587,9 +587,16 @@ function feedFilters(collection, categories, categoryId, term) {
             <span>${tx('ui.topic.category')}</span>
             <select id="${collection}-category" name="category">${feedCategoryOptions(categories, categoryId)}</select>
         </label>` : ''}
+        ${collection === 'search' ? `<label class="field" for="search-scope">
+            <span>${tx('ui.feed.search_scope')}</span>
+            <select id="search-scope" name="titles_only">
+                <option value="">${tx('ui.feed.search_titles_and_posts')}</option>
+                <option value="1"${titlesOnly ? ' selected' : ''}>${tx('ui.feed.search_titles_only')}</option>
+            </select>
+        </label>` : ''}
         <div class="wx-feed-filter-actions">
             <button type="submit" id="${collection}-filter-submit" class="button button-secondary">${icon('search')}${tx('ui.feed.saved_filter_apply')}</button>
-            ${term || categoryId ? `<button type="button" id="${collection}-filter-clear" class="button button-ghost" data-action="clear-${collection}-filters">${tx('ui.feed.saved_filter_clear')}</button>` : ''}
+            ${term || categoryId || titlesOnly ? `<button type="button" id="${collection}-filter-clear" class="button button-ghost" data-action="clear-${collection}-filters">${tx('ui.feed.saved_filter_clear')}</button>` : ''}
         </div>
     </form>`;
 }
@@ -602,6 +609,7 @@ async function renderFeed(route, token) {
     const following = route.name === 'following';
     const saved = route.name === 'saved';
     const search = route.name === 'search';
+    const titlesOnly = search && route.query.get('titles_only') === '1';
     const hasFilters = saved || following || search;
     const filterTerm = hasFilters ? Array.from(term.trim()).slice(0, 150).join('') : '';
     const unread = following && route.query.get('unread') === '1';
@@ -628,6 +636,7 @@ async function renderFeed(route, token) {
     const query = new URLSearchParams({sort: state.sort, page: String(state.page)});
     if (route.name === 'category') query.set('category', String(route.id));
     if (filterTerm) query.set('q', filterTerm);
+    if (titlesOnly) query.set('titles_only', '1');
     if (saved) query.set('bookmarked', '1');
     if (following) query.set('following', '1');
     if (filterCategory) query.set('category', String(filterCategory));
@@ -645,8 +654,10 @@ async function renderFeed(route, token) {
         saved: tr('ui.feed.saved_discussions'),
         following: tr('ui.follow.list_title')
     };
+    let searchHelp = filterCategory ? 'ui.feed.search_category_empty_help' : 'ui.feed.search_empty_help';
+    if (titlesOnly && filterTerm) searchHelp = 'ui.feed.search_titles_empty_help';
     const noResults = {
-        search: [tr('ui.feed.search_empty'), tr(filterCategory ? 'ui.feed.search_category_empty_help' : 'ui.feed.search_empty_help'), 'search'],
+        search: [tr('ui.feed.search_empty'), tr(searchHelp), 'search'],
         saved: filterTerm || filterCategory
             ? [tr('ui.feed.saved_filter_empty'), tr('ui.feed.saved_filter_empty_help'), 'search']
             : [tr('ui.feed.collection_empty'), tr('ui.feed.collection_empty_help'), 'bookmark'],
@@ -678,7 +689,7 @@ async function renderFeed(route, token) {
         ${['home', 'category'].includes(route.name) ? feedCategories(route) : ''}
         <section class="panel threads-panel" id="forum-list" aria-labelledby="discussion-heading">
             <div class="discussion-toolbar"><h2 id="discussion-heading">${e(headingsByFeed[route.name] || tr('ui.feed.discussions_title'))}</h2><small>${e(counted(results.total, 'topics'))}</small></div>
-            ${saved || search ? feedFilters(route.name, categories, filterCategory, filterTerm) : ''}
+            ${saved || search ? feedFilters(route.name, categories, filterCategory, filterTerm, titlesOnly) : ''}
             ${controls}
             <div>${results.data?.length ? results.data.map(topic => topicRow(topic, filterTerm)).join('') : empty(...(noResults[route.name] || firstTopic))}</div>
             ${pagination(results.current_page || 1, results.last_page || 1, results.total || 0)}
@@ -3823,7 +3834,7 @@ case 'clear-following-filters':
 case 'clear-saved-filters':
 case 'clear-search-filters':
     button.form.elements.q.focus({preventScroll: true});
-    updateRouteQuery({q: null, category: null, page: null});
+    updateRouteQuery({q: null, category: null, titles_only: null, page: null});
     break;
 case 'page':goToPage(button.dataset.page);break;
 case 'post-jump':openPostJump();break;
@@ -4190,7 +4201,12 @@ case 'mailbox-search':
 case 'following-filters':
 case 'saved-filters':
 case 'search-filters':
-    updateRouteQuery({q:values.q.trim() || null, category:form.elements.category?.value || null, page:null});
+    updateRouteQuery({
+        q: values.q.trim() || null,
+        category: values.category || null,
+        titles_only: values.titles_only === '1' ? '1' : null,
+        page: null,
+    });
     break;
 case 'login':case 'register':{await request('/api/auth/'+type,{method:'POST',body:values});closeDialog();state.shouts=[];state.lastShoutId=0;await reloadData();toast(type==='register'?tr('ui.auth.registered'):tr('ui.auth.welcome_back'));}break;
 case 'forgot-password':{const r=await request('/api/auth/password/forgot',{method:'POST',body:{email:values.email}});modal(tr('ui.auth.forgot_title'),tr('ui.auth.forgot_subtitle'),`<p class="form-note">${e(r.message)}</p><div class="auth-switch"><button data-action="login">${tx('ui.auth.back_to_login')}</button></div>`,false,'check-circle');}break;

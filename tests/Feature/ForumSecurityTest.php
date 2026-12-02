@@ -125,6 +125,27 @@ class ForumSecurityTest extends TestCase
         $this->getJson('/api/threads?q=hello%21')->assertOk()->assertJsonMissingPath('data.0.matching_post');
     }
 
+    public function test_title_only_search_combines_literal_title_matches_with_category_permissions(): void
+    {
+        $author = $this->user();
+        $public = $this->category();
+        [$title] = $this->thread($author, $public, '100% guide', false, 'Another 100% mention.');
+        $this->thread($author, $public, 'Regular guide', false, 'Completion reached 100%.');
+        $this->thread($author, $public, '1000 guide');
+        $this->thread($author, $this->category(), '100% in another category');
+        $private = $this->category(true);
+        $this->thread($author, $private, '100% private');
+
+        $this->getJson('/api/threads?q=100%25&category='.$public.'&titles_only=0')->assertOk()
+            ->assertJsonPath('total', 2);
+        $this->getJson('/api/threads?q=100%25&category='.$public.'&sort=newest&titles_only=1')->assertOk()
+            ->assertJsonPath('total', 1)->assertJsonPath('data.0.id', $title)
+            ->assertJsonMissingPath('data.0.matching_post');
+        $this->getJson('/api/threads?q=100%25&category='.$private.'&titles_only=1')->assertOk()
+            ->assertJsonPath('total', 0);
+        $this->getJson('/api/threads?q=100%25&titles_only=unknown')->assertUnprocessable();
+    }
+
     public function test_topic_creation_order_combines_search_and_category_with_pins_and_stable_ties(): void
     {
         $author = $this->user();
