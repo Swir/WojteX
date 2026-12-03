@@ -40,9 +40,10 @@ final class ForeignInstallArtisan {
 }
 final class ForeignInstallSchema {
     public function hasTable(string $name): bool {return in_array($name,ForeignInstallState::$tables,true);}
+    public function getCurrentSchemaName(): string {return 'wojtex';}
     public function getTableListing($schema=null,$schemaQualified=true): array {
         ++ForeignInstallState::$checks;
-        if($schema !== null || $schemaQualified !== false) throw new RuntimeException('expected unqualified listing');
+        if($schema !== 'wojtex' || $schemaQualified !== false) throw new RuntimeException('Expected the configured schema with unqualified table names');
         return ForeignInstallState::$tables;
     }
 }

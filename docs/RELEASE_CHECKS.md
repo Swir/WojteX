@@ -1,5 +1,14 @@
 # Release checks
 
+## Stable 0.1.0 — 2026-12-03
+
+- PHP 8.4.28 and SQLite passed 229 PHPUnit tests. Appearance, draft restoration and 1,377 Polish and English translation keys passed their automated checks.
+- The dependency-inclusive ZIP was checked against its source export and SHA-256 manifest. Composer platform checks passed and the locked-dependency audit reported no known advisories.
+- Fresh installation and upgrade from the published beta.3 ZIP passed on SQLite and MariaDB 10.11.20. The upgrade preserved the test account, discussion, posts and attachment.
+- The MariaDB test checked installation into an empty database while the same database account could see another populated forum database.
+- Desktop and mobile Chrome checks covered searching, category filters, opening shared results, and AI exports and error handling with a local test model.
+- External SMTP delivery, MySQL-specific concurrency and production load were outside this verification. The SQLite PHPUnit suite and MariaDB installation checks cover the scope listed above.
+
 ## Beta.2 — 2026-11-28
 
 - The PHP suite runs on SQLite. The browser checks cover file search across discussion pages, image previews, uploading pasted images, and publishing and editing with keyboard shortcuts.

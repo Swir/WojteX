@@ -44,6 +44,7 @@ final class InstallerGateArtisan {
     }
 }
 final class InstallerGateSchema {
+    public function getCurrentSchemaName(): string {return 'wojtex';}
     public function getTableListing($schema=null,$schemaQualified=true): array {
         return InstallerGateState::$usersTable ? ['users'] : [];
     }

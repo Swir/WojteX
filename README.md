@@ -1,6 +1,6 @@
 # WojteX Forum
 
-**0.1.0-beta.3 · wydanie testowe · by Swir**
+**0.1.0 · wydanie stabilne · by Swir**
 
 Samodzielnie hostowane forum z polskim i angielskim interfejsem, panelem administracji i wyborem wyglądu dla każdego odwiedzającego. Projekt rozwija wcześniejszy prototyp Veyra; nazwy niektórych wewnętrznych klas i ustawień zachowano dla zgodności.
 
@@ -15,24 +15,25 @@ Samodzielnie hostowane forum z polskim i angielskim interfejsem, panelem adminis
 
 </details>
 
-**Beta do testów na osobnej instalacji.** To nie jest jeszcze stabilne wydanie do zastąpienia działającej społeczności. Szczegóły sprawdzonych funkcji i ograniczeń: [kontrola wydania](docs/RELEASE_CHECKS.md).
+Zakres testów i obsługiwanej aktualizacji opisuje [kontrola wydania](docs/RELEASE_CHECKS.md).
 
 ## Pobierz i zainstaluj
 
-Pobierz **WojteX-0.1.0-beta.3-install.zip** z [Releases](https://github.com/Swir/WojteX/releases). Ta paczka zawiera zależności PHP w `vendor/` i nie wymaga budowania JavaScript. Archiwa GitHub „Source code” wymagają uruchomienia `composer install`.
+Pobierz **WojteX-0.1.0-install.zip** z [wydania 0.1.0](https://github.com/Swir/WojteX/releases/tag/v0.1.0). Paczka zawiera zależności PHP w `vendor/`. Archiwa GitHub „Source code” wymagają uruchomienia `composer install`.
 
 - [Instalacja po polsku](docs/INSTALL_PL.md)
 - [Installation in English](docs/QUICKSTART_EN.md)
-- [Zmiany i ograniczenia beta](docs/CHANGELOG.md)
-- [Aktualizacja istniejącej kopii testowej](docs/UPGRADING.md)
+- [Historia zmian](docs/CHANGELOG.md)
+- [Aktualizacja z beta.3](docs/UPGRADING.md)
 
-## Co zawiera beta
+## Funkcje forum
 
 - Kategorie, tematy, odpowiedzi, reakcje, obserwowanie i zakładki.
 - Szkice, podgląd edytora, wiele załączników i wyszukiwanie plików na wszystkich stronach dyskusji.
 - Konta użytkowników, profile, administracja, moderacja, grupy i uprawnienia działów.
 - Prywatne wiadomości, preferencje odbioru, blokady i zgłoszenia.
 - Shoutbox i ranking jako włączane moduły.
+- Wbudowany asystent administracyjny z opcjonalnym lokalnym modelem Ollama. Przygotowuje raporty, analizuje tematy i sugeruje działania do zatwierdzenia przez administratora.
 - Polski i angielski oraz dodatkowe paczki językowe JSON.
 - Panel **Wygląd**: grafit, nocny granat, jasny, tryb urządzenia; sześć kolorów i dwa warianty odstępów. Osobiste ustawienia są zapisywane w przeglądarce, nie na koncie.
 - Instalator z kodem właściciela i opcjonalnymi danymi demonstracyjnymi.
@@ -61,4 +62,4 @@ Kod projektu: MIT, © 2026 Swir. Zależności mają własne licencje — patrz [
 
 ---
 
-**English:** WojteX is a self-hosted community forum with Polish/English interfaces, administration, private messages, modular shoutbox/rankings and personal appearance preferences. This is a **testing pre-release**, not a production migration recommendation. Download the `install.zip` release asset for bundled PHP dependencies; GitHub source archives require Composer. Start with the [English installation guide](docs/QUICKSTART_EN.md).
+**English:** WojteX 0.1.0 is the first stable release of the self-hosted forum with Polish and English interfaces. Download the installer ZIP for bundled PHP dependencies. Start with the [English installation guide](docs/QUICKSTART_EN.md).
