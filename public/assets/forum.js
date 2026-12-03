@@ -1862,23 +1862,22 @@ async function copyAssistantBriefing(button) {
     });
 }
 
-function downloadAssistantBriefing(button) {
-    const data = assistantBriefings.get(button.closest('[data-assistant-briefing-result]'));
-    if (!data) return;
-    const file = new Blob([assistantBriefingText(data)], {type: 'text/plain;charset=utf-8'});
+function downloadAssistantText(text, filename) {
+    const file = new Blob([text], {type: 'text/plain;charset=utf-8'});
     const url = URL.createObjectURL(file);
     const link = document.createElement('a');
     link.href = url;
-    link.download = `wojtex-briefing-${new Date().toISOString().slice(0, 10)}.txt`;
+    link.download = `${filename}-${new Date().toISOString().slice(0, 10)}.txt`;
     link.click();
     setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
-async function copyAssistantReview(button) {
-    const result = button.closest('[data-assistant-result]');
-    const entry = assistantReviews.get(result);
-    if (!entry) return;
-    const {data, recommendation} = entry;
+function downloadAssistantBriefing(button) {
+    const data = assistantBriefings.get(button.closest('[data-assistant-briefing-result]'));
+    if (data) downloadAssistantText(assistantBriefingText(data), 'wojtex-briefing');
+}
+
+function assistantReviewText({data, recommendation}) {
     const {review, thread} = data;
     const url = assistantTopicUrl(thread.id);
     const sections = [
@@ -1895,9 +1894,22 @@ async function copyAssistantReview(button) {
         });
         sections.push(tr('ui.assistant.source_links') + '\n' + sources.join('\n'));
     }
-    await copyAssistantText(button, result, sections.join('\n\n'), {
+    return sections.join('\n\n');
+}
+
+async function copyAssistantReview(button) {
+    const result = button.closest('[data-assistant-result]');
+    const entry = assistantReviews.get(result);
+    if (!entry) return;
+    await copyAssistantText(button, result, assistantReviewText(entry), {
         title: 'ui.assistant.copy_review', label: 'ui.assistant.topic_review', copied: 'ui.assistant.review_copied',
     });
+}
+
+function downloadAssistantReview(button) {
+    const entry = assistantReviews.get(button.closest('[data-assistant-result]'));
+    if (!entry) return;
+    downloadAssistantText(assistantReviewText(entry), `wojtex-review-${Number(entry.data.thread.id)}`);
 }
 
 async function copyAssistantText(button, result, text, {title, label, copied}) {
@@ -2063,6 +2075,7 @@ async function reviewAssistantTopic(form, id) {
             ${action ? `<button type="button" class="button button-secondary" data-action="assistant-apply">${tx('ui.assistant.review_action')}</button>` : ''}
             <a class="button button-ghost" href="#/thread/${Number(thread.id)}">${tx('ui.assistant.open_topic')}</a>
             <button type="button" class="button button-secondary" data-action="assistant-copy-review">${tx('ui.assistant.copy_review')}</button>
+            <button type="button" class="button button-secondary" data-action="assistant-download-review">${icon('download')}${tx('ui.assistant.download_review')}</button>
             ${review.draft?.trim() ? `<label class="field wx-assistant-draft"><span>${tx('ui.assistant.draft')}</span>
                 <textarea rows="5" maxlength="${editorBodyLimit}" data-assistant-draft>\n${e(review.draft)}</textarea></label>
                 <div data-assistant-draft-controls>
@@ -4195,6 +4208,7 @@ case 'assistant-copy-briefing':await copyAssistantBriefing(button);break;
 case 'assistant-download-briefing':downloadAssistantBriefing(button);break;
 case 'assistant-copy-answer':await copyAssistantAnswer(button);break;
 case 'assistant-copy-review':await copyAssistantReview(button);break;
+case 'assistant-download-review':downloadAssistantReview(button);break;
 case 'assistant-model-check':await checkAssistantModel(button);break;
 case 'assistant-topic-select':selectAssistantTopic(button);break;
 case 'assistant-clear-review-post': {
@@ -4289,6 +4303,7 @@ document.addEventListener('click', async event => {
         'delete-post', 'delete-thread', 'delete-shout', 'format', 'editor-preview', 'editor-preview-section',
         'copy-code', 'wrap-code', 'message-reply', 'mailbox-conversation', 'admin-tab', 'ban-user', 'group-delete',
         'new-category', 'edit-category', 'category-visibility',
+        'assistant-download-briefing', 'assistant-download-review',
     ];
     const busy = !immediate.includes(button.dataset.action);
     try {

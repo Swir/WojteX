@@ -683,6 +683,7 @@
   "ui.assistant.sources": "Fragmenty użyte w analizie",
   "ui.assistant.topic_review": "Analiza tematu",
   "ui.assistant.copy_review": "Kopiuj analizę",
+  "ui.assistant.download_review": "Pobierz analizę (.txt)",
   "ui.assistant.review_copied": "Analiza tematu została skopiowana.",
   "ui.assistant.recommendation": "Sugestia asystenta",
   "ui.assistant.source_links": "Linki do przeanalizowanych wpisów",

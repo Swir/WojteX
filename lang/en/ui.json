@@ -683,6 +683,7 @@
   "ui.assistant.sources": "Excerpts used in the review",
   "ui.assistant.topic_review": "Topic review",
   "ui.assistant.copy_review": "Copy review",
+  "ui.assistant.download_review": "Download review (.txt)",
   "ui.assistant.review_copied": "Topic review copied.",
   "ui.assistant.recommendation": "Assistant recommendation",
   "ui.assistant.source_links": "Links to reviewed posts",
