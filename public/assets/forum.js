@@ -2793,6 +2793,7 @@ async function loadThreadPostSearch(form, {term, author, sort}, cursor = null) {
         $('[data-action="thread-post-search-clear"]', form).hidden = false;
         list.replaceChildren();
         more.hidden = true;
+        more.dataset.cursor = '';
     }
     status.textContent = tr('ui.thread_search.loading');
 
@@ -2817,12 +2818,16 @@ async function loadThreadPostSearch(form, {term, author, sort}, cursor = null) {
         status.textContent = shown ? tr('ui.thread_search.results', {query: description, count: counted(shown, 'posts')})
             : tr('ui.thread_search.empty', {query: description});
         more.hidden = !result.next_cursor;
+        more.textContent = tr('ui.thread_search.more');
         more.dataset.cursor = result.next_cursor || '';
         if (cursor !== null) $('a', list.children[previous] || list)?.focus();
     } catch (err) {
         if (requestId.signal.aborted || !form.isConnected || !dialog.open) return;
-        status.textContent = '';
-        throw err;
+        const retryable = !err.status || err.status === 408 || err.status === 429 || err.status >= 500;
+        if ([401, 403, 404].includes(err.status)) list.replaceChildren();
+        status.textContent = retryable ? tr('ui.thread_search.failed') : err.message;
+        more.textContent = tr('ui.common.retry');
+        more.hidden = !retryable;
     } finally {
         if (threadPostSearchRequest === requestId) threadPostSearchRequest = null;
     }
@@ -3831,9 +3836,14 @@ case 'thread-first-unread':
     }
     break;
 case 'thread-post-search-more': {
+    const form = button.form;
     const filters = threadPostSearchFilters;
-    if (filters?.thread === Number(button.form.dataset.thread) && filters.account === state.user?.id) {
-        await loadThreadPostSearch(button.form, filters, Number(button.dataset.cursor));
+    if (filters?.thread === Number(form.dataset.thread) && filters.account === state.user?.id) {
+        const cursor = button.dataset.cursor ? Number(button.dataset.cursor) : null;
+        await loadThreadPostSearch(form, filters, cursor);
+        if (cursor === null && form.isConnected && dialog.open && document.activeElement === document.body) {
+            form.elements.q.focus({preventScroll: true});
+        }
     }
     break;
 }
