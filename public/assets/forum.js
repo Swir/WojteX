@@ -259,7 +259,7 @@ async function navigate() {
     const feedFilterFocus = ['saved', 'search'].includes(route.name) && focused?.id && focused.closest('.wx-feed-filters')
         ? '#' + focused.id
         : null;
-    const categorySearchOpened = route.name === 'search' && focused?.matches('.wx-category-search') && focused.hash === location.hash;
+    const searchShortcutUsed = route.name === 'search' && focused?.matches('[data-search-shortcut]') && focused.hash === location.hash;
     const topicSortFocused = focused?.closest('.wx-topic-sort');
     const mailboxNav = route.name === 'messages' ? focused?.closest('.wx-mailbox-nav, .private-message-pager') : null;
     const mailboxConversationFocused = route.name === 'messages' && focused?.dataset.action === 'mailbox-conversation';
@@ -325,7 +325,7 @@ async function navigate() {
             void refreshUnreadMessages();
             if (followingFocus) $(followingFocus, view)?.focus({preventScroll: true});
             if (feedFilterFocus) ($(feedFilterFocus, view) || $(`#${route.name}-query`, view))?.focus({preventScroll: true});
-            if (categorySearchOpened && document.activeElement === document.body) $('#search-query', view)?.focus();
+            if (searchShortcutUsed && document.activeElement === document.body) $('#search-query', view)?.focus();
             if (topicSortFocused) $('.wx-topic-sort [aria-pressed="true"]', view)?.focus({preventScroll: true});
             if (mailboxSearchFocused) $(`#${mailboxSearchFocused}`, view)?.focus({preventScroll: true});
             if (mailboxConversationFocused) $('.wx-mailbox-heading h2', view)?.focus();
@@ -483,7 +483,7 @@ function categoryNavigation(category, categories) {
     if (categories.some(item => item.parent_id === category.id)) query.set('include_subcategories', '1');
     return `<div class="wx-category-navigation">
         ${categoryBreadcrumbs(category)}
-        <a class="button button-ghost wx-category-search" href="#/search?${e(query.toString())}">${icon('search')}${tx('ui.feed.search_this_category')}</a>
+        <a class="button button-ghost wx-category-search" href="#/search?${e(query.toString())}" data-search-shortcut>${icon('search')}${tx('ui.feed.search_this_category')}</a>
     </div>`;
 }
 
@@ -618,6 +618,25 @@ function feedFilters(collection, categories, categoryId, term, {titlesOnly = fal
     </form>`;
 }
 
+function searchEmptyState(route, category, hasTitleFilter) {
+    const title = tr('ui.feed.search_empty');
+    if (!category && !hasTitleFilter) return [title, tr('ui.feed.search_empty_help'), 'search'];
+
+    const query = new URLSearchParams(route.query);
+    query.delete('page');
+    if (hasTitleFilter) {
+        query.delete('titles_only');
+    } else {
+        query.delete('category');
+        query.delete('include_subcategories');
+    }
+    const url = '#/search' + (query.size ? '?' + query : '');
+    const label = hasTitleFilter ? 'ui.feed.search_include_posts' : 'ui.feed.search_all_categories';
+    const hint = hasTitleFilter ? 'ui.feed.search_titles_empty_help' : 'ui.feed.search_category_empty_help';
+    return [title, tr(hint), 'search',
+        `<a class="button button-secondary" href="${e(url)}" data-search-shortcut>${icon('search')}${tx(label)}</a>`];
+}
+
 async function renderFeed(route, token) {
     const view = $('#view');
     const categories = state.bootstrap.categories || [];
@@ -674,10 +693,8 @@ async function renderFeed(route, token) {
         saved: tr('ui.feed.saved_discussions'),
         following: tr('ui.follow.list_title')
     };
-    let searchHelp = filterCategory ? 'ui.feed.search_category_empty_help' : 'ui.feed.search_empty_help';
-    if (titlesOnly && filterTerm) searchHelp = 'ui.feed.search_titles_empty_help';
     const noResults = {
-        search: [tr('ui.feed.search_empty'), tr(searchHelp), 'search'],
+        search: searchEmptyState(route, filterCategory, titlesOnly && Boolean(filterTerm)),
         saved: filterTerm || filterCategory
             ? [tr('ui.feed.saved_filter_empty'), tr('ui.feed.saved_filter_empty_help'), 'search']
             : [tr('ui.feed.collection_empty'), tr('ui.feed.collection_empty_help'), 'bookmark'],

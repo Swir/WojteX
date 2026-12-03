@@ -276,6 +276,8 @@
   "ui.feed.search_titles_and_posts": "Tytuły i treść postów",
   "ui.feed.search_titles_only": "Tylko tytuły",
   "ui.feed.search_titles_empty_help": "Zmień frazę lub rozszerz wyszukiwanie na treść postów.",
+  "ui.feed.search_include_posts": "Szukaj także w treści postów",
+  "ui.feed.search_all_categories": "Szukaj we wszystkich działach",
   "ui.feed.saved_filter_apply": "Filtruj",
   "ui.feed.saved_filter_clear": "Wyczyść filtry",
   "ui.feed.saved_filter_empty": "Brak pasujących zapisanych tematów",
