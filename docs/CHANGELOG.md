@@ -29,6 +29,7 @@
 - Open scoped search from a category page, with visible subcategories included automatically.
 - Retry a failed page of discussion search with the same filters and keep the results already loaded.
 - Copy a search results link with the active filters, sorting and results page.
+- Broaden an empty search to post content or all accessible categories without retyping the phrase.
 
 ## 0.1.0-beta.3 — 2026-12-01
 

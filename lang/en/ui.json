@@ -276,6 +276,8 @@
   "ui.feed.search_titles_and_posts": "Titles and post content",
   "ui.feed.search_titles_only": "Titles only",
   "ui.feed.search_titles_empty_help": "Try another phrase or include post content in the search.",
+  "ui.feed.search_include_posts": "Include post content",
+  "ui.feed.search_all_categories": "Search all categories",
   "ui.feed.saved_filter_apply": "Filter",
   "ui.feed.saved_filter_clear": "Clear filters",
   "ui.feed.saved_filter_empty": "No matching saved topics",
