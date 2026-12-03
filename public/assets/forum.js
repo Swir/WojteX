@@ -1754,7 +1754,6 @@ async function askAssistant(form, question) {
     const panel = form.closest('.wx-assistant-briefing');
     const status = $('[data-assistant-question-status]', panel);
     const result = $('[data-assistant-answer]', panel);
-    result.hidden = true;
     form.elements.question.readOnly = true;
     status.textContent = tr('ui.assistant.answering');
     try {
@@ -1775,7 +1774,13 @@ async function askAssistant(form, question) {
         result.hidden = false;
         $('h3', result).focus();
     } catch (error) {
-        if (form.isConnected) throw error;
+        if (!form.isConnected) return;
+        if ([401, 403, 404].includes(error.status)) {
+            assistantAnswers.delete(result);
+            result.replaceChildren();
+            result.hidden = true;
+        }
+        throw error;
     } finally {
         status.textContent = '';
         form.elements.question.readOnly = false;
