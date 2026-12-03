@@ -1124,8 +1124,8 @@ ${e(body)}</textarea>
     </div>`;
 }
 
-function editorCount(length) {
-    return tr('ui.editor.characters', {used: count(length), limit: count(editorBodyLimit)});
+function editorCount(length, limit = editorBodyLimit) {
+    return tr('ui.editor.characters', {used: count(length), limit: count(limit)});
 }
 
 function updateEditorCounter(area) {
@@ -1511,6 +1511,7 @@ const assistantReviews = new WeakMap();
 const assistantBriefings = new WeakMap();
 const assistantAnswers = new WeakMap();
 const assistantQuestionDrafts = new WeakMap();
+const assistantQuestionLimit = 500;
 const assistantDraftPreferences = new Map();
 const assistantMetricLabels = {
     new_topics_7d: 'ui.assistant.new_topics',
@@ -1717,7 +1718,8 @@ function assistantQuestions() {
         <p class="wx-assistant-help" id="assistant-question-help">${tx('ui.assistant.ask_help')}</p>
         <form data-form="assistant-question" class="wx-assistant-form">
             <label class="field"><span>${tx('ui.assistant.question')}</span>
-                <textarea name="question" rows="2" maxlength="500" required aria-describedby="assistant-question-help"></textarea>
+                <textarea name="question" rows="2" maxlength="${assistantQuestionLimit}" required aria-describedby="assistant-question-help assistant-question-count"></textarea>
+                <small id="assistant-question-count">${e(editorCount(0, assistantQuestionLimit))}</small>
             </label>
             <button type="submit" class="button button-primary" ${editorSubmitShortcut('ui.assistant.ask')}>${icon('spark')}${tx('ui.assistant.ask')}</button>
             <div class="wx-assistant-question-examples" data-assistant-question-examples role="group" aria-label="${tx('ui.assistant.question_examples')}">
@@ -1737,16 +1739,20 @@ function prepareAssistantQuestion(overview) {
     field.value = assistantQuestionDrafts.get(overview) ?? '';
     assistantQuestionDrafts.delete(overview);
     const examples = $('[data-assistant-question-examples]', overview);
-    const updateExamples = () => { examples.hidden = Boolean(field.value.trim()); };
-    field.addEventListener('input', updateExamples);
+    const counter = $('#assistant-question-count', overview);
+    const updateQuestion = () => {
+        examples.hidden = Boolean(field.value.trim());
+        counter.textContent = editorCount(field.value.length, field.maxLength);
+    };
+    field.addEventListener('input', updateQuestion);
     examples.addEventListener('click', event => {
         const button = event.target.closest('button');
         if (!button || field.readOnly || field.value.trim()) return;
         field.value = button.textContent.trim();
         field.focus();
-        updateExamples();
+        updateQuestion();
     });
-    updateExamples();
+    updateQuestion();
 }
 
 function clearInaccessibleAssistantResult(result, entries, error) {
