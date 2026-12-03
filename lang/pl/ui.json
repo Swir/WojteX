@@ -87,6 +87,7 @@
   "ui.quick_search.full_search": "Szukaj w tytułach i treści",
   "ui.thread_search.open": "Szukaj w wątku",
   "ui.thread_search.author": "Nazwa autora",
+  "ui.thread_search.filter_author": "Filtruj wpisy według nazwy autora :name",
   "ui.thread_search.choose_filter": "Wpisz frazę lub nazwę autora.",
   "ui.thread_search.filters": ":query · autor :author",
   "ui.thread_search.query": "Szukana fraza",
