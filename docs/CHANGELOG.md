@@ -28,6 +28,7 @@
 - Include accessible subcategories at every level when searching a selected category.
 - Open scoped search from a category page, with visible subcategories included automatically.
 - Retry a failed page of discussion search with the same filters and keep the results already loaded.
+- Copy a search results link with the active filters, sorting and results page.
 
 ## 0.1.0-beta.3 — 2026-12-01
 
