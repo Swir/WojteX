@@ -2892,6 +2892,7 @@ async function openThreadAttachments() {
                     <option value="recent">${tx('ui.attachment.thread_sort_recent')}</option>
                     <option value="oldest">${tx('ui.attachment.thread_sort_oldest')}</option>
                     <option value="largest">${tx('ui.attachment.thread_sort_largest')}</option>
+                    <option value="smallest">${tx('ui.attachment.thread_sort_smallest')}</option>
                 </select>
             </label>
             <div class="wx-feed-filter-actions">
@@ -2992,7 +2993,7 @@ async function loadThreadAttachments(form, {term, author, kind, sort}, cursor = 
         if (sort !== 'recent') query.set('sort', sort);
         if (cursor !== null) {
             query.set('before', String(cursor.id));
-            if (sort === 'largest') query.set('before_size', String(cursor.size));
+            if (['largest', 'smallest'].includes(sort)) query.set('before_size', String(cursor.size));
         }
         const result = await request(`/api/threads/${thread}/attachments?${query}`, {signal: controller.signal});
         if (!active()) return;
