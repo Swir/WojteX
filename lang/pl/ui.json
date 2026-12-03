@@ -637,6 +637,7 @@
   "ui.assistant.briefing_priorities": "Tematy do sprawdzenia w pierwszej kolejności",
   "ui.assistant.copy_briefing": "Kopiuj raport",
   "ui.assistant.briefing_copied": "Raport AI skopiowano.",
+  "ui.assistant.download_briefing": "Pobierz raport (.txt)",
   "ui.assistant.ask_title": "Zapytaj o forum",
   "ui.assistant.ask_help": "Zapytaj o publiczną aktywność lub tematy bez odpowiedzi. Asystent korzysta z liczników aktywności oraz tytułów i dat tematów z list poniżej.",
   "ui.assistant.question_examples": "Wstaw przykładowe pytanie",
