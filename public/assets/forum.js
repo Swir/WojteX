@@ -633,6 +633,7 @@ async function renderFeed(route, token) {
     const categoryParam = Number(route.query.get('category'));
     const filterCategory = hasFilters && Number.isSafeInteger(categoryParam) && categoryParam > 0 ? categoryParam : null;
     const includeSubcategories = search && filterCategory !== null && route.query.get('include_subcategories') === '1';
+    const shareResults = search && (filterTerm || filterCategory);
     const headings = {
         home: [state.bootstrap.settings?.site_name || 'WojteX Forum', state.bootstrap.settings?.tagline || tr('ui.feed.home_subtitle')],
         latest: [tr('ui.feed.latest_title'), tr('ui.feed.latest_subtitle')],
@@ -707,7 +708,11 @@ async function renderFeed(route, token) {
         ${category?.is_private ? `<div class="private-category-banner">${icon('lock')} ${tx('ui.feed.private_notice')}</div>` : ''}
         ${['home', 'category'].includes(route.name) ? feedCategories(route) : ''}
         <section class="panel threads-panel" id="forum-list" aria-labelledby="discussion-heading">
-            <div class="discussion-toolbar"><h2 id="discussion-heading">${e(headingsByFeed[route.name] || tr('ui.feed.discussions_title'))}</h2><small>${e(counted(results.total, 'topics'))}</small></div>
+            <div class="discussion-toolbar${shareResults ? ' wx-search-results-toolbar' : ''}">
+                <h2 id="discussion-heading">${e(headingsByFeed[route.name] || tr('ui.feed.discussions_title'))}</h2>
+                <small>${e(counted(results.total, 'topics'))}</small>
+                ${shareResults ? `<button type="button" class="button button-ghost" data-action="copy-search-link">${icon('link')}${tx('ui.feed.copy_search_link')}</button>` : ''}
+            </div>
             ${saved || search ? feedFilters(route.name, categories, filterCategory, filterTerm, {titlesOnly, includeSubcategories}) : ''}
             ${controls}
             <div>${results.data?.length ? results.data.map(topic => topicRow(topic, filterTerm)).join('') : empty(...(noResults[route.name] || firstTopic))}</div>
@@ -3109,11 +3114,15 @@ async function copyCodeBlock(button) {
 }
 
 async function copyForumLink(path, title, addressLabel, copiedMessage) {
+    const page = location.href;
     const url = location.origin + location.pathname + path;
-    if (await writeClipboardText(url)) {
+    const copied = await writeClipboardText(url);
+    if (location.href !== page) return;
+    if (copied) {
         toast(copiedMessage);
         return;
     }
+    if (dialog.open || quickSearchDialog.open) return;
     modal(title, tr('ui.topic.link_subtitle'), `<label class="field"><span>${e(addressLabel)}</span><input readonly value="${e(url)}"></label>`);
     $('input', dialog).select();
 }
@@ -4004,6 +4013,11 @@ case 'follow-thread': {
 }
 case 'copy-thread':
     await copyForumLink(`#/thread/${state.thread.thread.id}`, tr('ui.topic.link_title'), tr('ui.topic.address'), tr('ui.topic.link_copied'));
+    break;
+case 'copy-search-link':
+    if (routeInfo().name === 'search') {
+        await copyForumLink(location.hash, tr('ui.feed.search_link_title'), tr('ui.feed.search_link_address'), tr('ui.feed.search_link_copied'));
+    }
     break;
 case 'post-permalink': {
     if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) break;
