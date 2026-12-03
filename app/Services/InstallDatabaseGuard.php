@@ -28,9 +28,9 @@ final class InstallDatabaseGuard
 
     public static function assertSafeBeforeMigrate(): void
     {
-        // Requesting unqualified names is intentional: DB::table() needs the
-        // table name, and the current configured connection is authoritative.
-        $tables = Schema::getTableListing(null, false);
+        // The login can see other schemas. Inspect only the selected one and
+        // use unqualified names for queries on the current connection.
+        $tables = Schema::getTableListing(Schema::getCurrentSchemaName(), false);
         foreach ($tables as $table) {
             abort_unless(is_string($table) && in_array($table, self::OWN_TABLES, true),
                 409, __('install.errors.occupied_database'));

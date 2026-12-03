@@ -1,6 +1,10 @@
 # Changelog
 
-## Unreleased
+## 0.1.0 — 2026-12-03
+
+First stable release of WojteX Forum.
+
+- Check only the selected database during installation when a database account can access several schemas.
 
 - Edit an assistant reply draft before copying it or adding it to the discussion editor. Restore the generated text with one click.
 - Move a queued attachment to the front before sending or resuming the upload.
