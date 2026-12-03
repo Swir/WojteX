@@ -87,6 +87,7 @@
   "ui.quick_search.full_search": "Search titles and posts",
   "ui.thread_search.open": "Search this thread",
   "ui.thread_search.author": "Author name",
+  "ui.thread_search.filter_author": "Filter posts by author name :name",
   "ui.thread_search.choose_filter": "Enter a phrase or an author name.",
   "ui.thread_search.filters": ":query · author :author",
   "ui.thread_search.query": "Search phrase",

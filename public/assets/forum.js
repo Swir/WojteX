@@ -2830,10 +2830,20 @@ async function loadThreadPostSearch(form, {term, author, sort}, cursor = null) {
         const previous = list.children.length;
         const excerptTerm = term.replace(/\s+/gu, ' ');
         list.insertAdjacentHTML('beforeend', result.data.map(post => {
-            const metadata = [highlightSearchText(post.author, author), e(dateTitle(post.created_at))].filter(Boolean).join(' · ');
-            return `<li><a class="wx-search-result" href="#/thread/${id}?post=${Number(post.id)}" data-action="thread-post-search-result" data-id="${Number(post.id)}">
-                ${icon('message')}<span><strong>${highlightSearchText(post.excerpt, excerptTerm)}</strong><small>${metadata}</small></span>${icon('arrow-up-right')}
-            </a></li>`;
+            const name = post.author?.trim() || '';
+            const date = dateTitle(post.created_at);
+            const authorLabel = name ? highlightSearchText(name, author) : tx('ui.user.fallback');
+            const nameLength = Array.from(name).length;
+            const canFilterAuthor = nameLength >= 2 && nameLength <= 50 && name !== author;
+            const authorControl = canFilterAuthor
+                ? `<button type="button" class="text-button wx-thread-search-author" data-action="thread-post-search-author" data-author="${e(name)}" aria-label="${tx('ui.thread_search.filter_author', {name})}">${authorLabel}</button>`
+                : `<span>${authorLabel}</span>`;
+            return `<li>
+                <a class="wx-search-result" href="#/thread/${id}?post=${Number(post.id)}" data-action="thread-post-search-result" data-id="${Number(post.id)}">
+                    ${icon('message')}<strong>${highlightSearchText(post.excerpt, excerptTerm)}</strong>${icon('arrow-up-right')}
+                </a>
+                <p class="wx-thread-search-meta">${authorControl}${date ? `<span>${e(date)}</span>` : ''}</p>
+            </li>`;
         }).join(''));
         const shown = list.children.length;
         const description = term && author ? tr('ui.thread_search.filters', {query: term, author}) : term || author;
@@ -3874,6 +3884,17 @@ case 'thread-post-search-more': {
     break;
 }
 case 'thread-post-search-clear':clearThreadPostSearch(button.form);break;
+case 'thread-post-search-author': {
+    const {form} = button;
+    const filters = threadPostSearchFilters;
+    if (filters?.thread !== Number(form.dataset.thread) || filters.account !== state.user?.id) break;
+    form.elements.q.value = filters.term;
+    form.elements.author.value = button.dataset.author;
+    form.elements.sort.value = filters.sort;
+    form.elements.author.focus({preventScroll: true});
+    form.requestSubmit();
+    break;
+}
 case 'thread-attachments':await openThreadAttachments();break;
 case 'copy-attachment':await copyAttachmentLink(button);break;
 case 'copy-attachment-list':await copyThreadAttachmentLinks(button);break;
@@ -4210,7 +4231,7 @@ document.addEventListener('click', async event => {
     const immediate = [
         'toggle-menu', 'close-menu', 'appearance', 'reset-appearance', 'login', 'register', 'account',
         'change-password', 'close-dialog', 'close-on-nav', 'new-topic', 'discard-draft', 'overwrite-draft',
-        'quick-search', 'thread-post-search', 'thread-post-search-clear', 'thread-post-search-result', 'thread-attachments', 'thread-attachment-post',
+        'quick-search', 'thread-post-search', 'thread-post-search-clear', 'thread-post-search-author', 'thread-post-search-result', 'thread-attachments', 'thread-attachment-post',
         'sort', 'page', 'post-jump', 'quote', 'edit-post', 'attach-post', 'preview-attachment',
         'remove-post-attachment', 'prioritize-post-attachment', 'remove-invalid-attachments',
         'delete-post', 'delete-thread', 'delete-shout', 'format', 'editor-preview', 'editor-preview-section',
