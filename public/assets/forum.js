@@ -259,6 +259,7 @@ async function navigate() {
     const feedFilterFocus = ['saved', 'search'].includes(route.name) && focused?.id && focused.closest('.wx-feed-filters')
         ? '#' + focused.id
         : null;
+    const categorySearchOpened = route.name === 'search' && focused?.matches('.wx-category-search') && focused.hash === location.hash;
     const topicSortFocused = focused?.closest('.wx-topic-sort');
     const mailboxNav = route.name === 'messages' ? focused?.closest('.wx-mailbox-nav, .private-message-pager') : null;
     const mailboxConversationFocused = route.name === 'messages' && focused?.dataset.action === 'mailbox-conversation';
@@ -324,6 +325,7 @@ async function navigate() {
             void refreshUnreadMessages();
             if (followingFocus) $(followingFocus, view)?.focus({preventScroll: true});
             if (feedFilterFocus) ($(feedFilterFocus, view) || $(`#${route.name}-query`, view))?.focus({preventScroll: true});
+            if (categorySearchOpened && document.activeElement === document.body) $('#search-query', view)?.focus();
             if (topicSortFocused) $('.wx-topic-sort [aria-pressed="true"]', view)?.focus({preventScroll: true});
             if (mailboxSearchFocused) $(`#${mailboxSearchFocused}`, view)?.focus({preventScroll: true});
             if (mailboxConversationFocused) $('.wx-mailbox-heading h2', view)?.focus();
@@ -474,6 +476,15 @@ function categoryBreadcrumbs(category, inThread = false) {
         ${index ? icon('chevron-right') : ''}
         ${index === items.length - 1 ? `<span aria-current="page">${e(item.name)}</span>` : `<a href="${item.href}">${e(item.name)}</a>`}
     </li>`).join('')}</ol></nav>`;
+}
+
+function categoryNavigation(category, categories) {
+    const query = new URLSearchParams({category: String(category.id)});
+    if (categories.some(item => item.parent_id === category.id)) query.set('include_subcategories', '1');
+    return `<div class="wx-category-navigation">
+        ${categoryBreadcrumbs(category)}
+        <a class="button button-ghost wx-category-search" href="#/search?${e(query.toString())}">${icon('search')}${tx('ui.feed.search_this_category')}</a>
+    </div>`;
 }
 
 function bookmarkAction(bookmarked) {
@@ -692,7 +703,7 @@ async function renderFeed(route, token) {
         </div>`;
     view.innerHTML = `
         ${route.name === 'home' ? welcomePanel() : ''}
-        ${route.name === 'category' && category ? categoryBreadcrumbs(category) : ''}
+        ${route.name === 'category' && category ? categoryNavigation(category, categories) : ''}
         ${category?.is_private ? `<div class="private-category-banner">${icon('lock')} ${tx('ui.feed.private_notice')}</div>` : ''}
         ${['home', 'category'].includes(route.name) ? feedCategories(route) : ''}
         <section class="panel threads-panel" id="forum-list" aria-labelledby="discussion-heading">
