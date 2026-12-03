@@ -577,7 +577,7 @@ function followingFilters(categories, categoryId, unread, term) {
     </div>`;
 }
 
-function feedFilters(collection, categories, categoryId, term, titlesOnly = false) {
+function feedFilters(collection, categories, categoryId, term, {titlesOnly = false, includeSubcategories = false} = {}) {
     const labels = {following: 'ui.follow.search', saved: 'ui.feed.saved_search', search: 'ui.feed.search_query'};
     const searchLabel = tx(labels[collection]);
     return `<form class="wx-feed-filters" data-form="${collection}-filters" role="search" aria-label="${searchLabel}">
@@ -595,6 +595,10 @@ function feedFilters(collection, categories, categoryId, term, titlesOnly = fals
                 <option value="">${tx('ui.feed.search_titles_and_posts')}</option>
                 <option value="1"${titlesOnly ? ' selected' : ''}>${tx('ui.feed.search_titles_only')}</option>
             </select>
+        </label>` : ''}
+        ${collection === 'search' && (categories.length || categoryId) ? `<label class="checkbox-field wx-search-subcategories">
+            <input type="checkbox" id="search-subcategories" name="include_subcategories" value="1"${includeSubcategories ? ' checked' : ''}${categoryId ? '' : ' disabled'}>
+            <span>${tx('ui.feed.search_subcategories')}</span>
         </label>` : ''}
         <div class="wx-feed-filter-actions">
             <button type="submit" id="${collection}-filter-submit" class="button button-secondary">${icon('search')}${tx('ui.feed.saved_filter_apply')}</button>
@@ -617,6 +621,7 @@ async function renderFeed(route, token) {
     const unread = following && route.query.get('unread') === '1';
     const categoryParam = Number(route.query.get('category'));
     const filterCategory = hasFilters && Number.isSafeInteger(categoryParam) && categoryParam > 0 ? categoryParam : null;
+    const includeSubcategories = search && filterCategory !== null && route.query.get('include_subcategories') === '1';
     const headings = {
         home: [state.bootstrap.settings?.site_name || 'WojteX Forum', state.bootstrap.settings?.tagline || tr('ui.feed.home_subtitle')],
         latest: [tr('ui.feed.latest_title'), tr('ui.feed.latest_subtitle')],
@@ -642,6 +647,7 @@ async function renderFeed(route, token) {
     if (saved) query.set('bookmarked', '1');
     if (following) query.set('following', '1');
     if (filterCategory) query.set('category', String(filterCategory));
+    if (includeSubcategories) query.set('include_subcategories', '1');
     if (unread) query.set('unread', '1');
     const results = await request('/api/threads?' + query);
     if (token !== state.viewToken) return;
@@ -691,7 +697,7 @@ async function renderFeed(route, token) {
         ${['home', 'category'].includes(route.name) ? feedCategories(route) : ''}
         <section class="panel threads-panel" id="forum-list" aria-labelledby="discussion-heading">
             <div class="discussion-toolbar"><h2 id="discussion-heading">${e(headingsByFeed[route.name] || tr('ui.feed.discussions_title'))}</h2><small>${e(counted(results.total, 'topics'))}</small></div>
-            ${saved || search ? feedFilters(route.name, categories, filterCategory, filterTerm, titlesOnly) : ''}
+            ${saved || search ? feedFilters(route.name, categories, filterCategory, filterTerm, {titlesOnly, includeSubcategories}) : ''}
             ${controls}
             <div>${results.data?.length ? results.data.map(topic => topicRow(topic, filterTerm)).join('') : empty(...(noResults[route.name] || firstTopic))}</div>
             ${pagination(results.current_page || 1, results.last_page || 1, results.total || 0)}
@@ -3863,7 +3869,7 @@ case 'clear-following-filters':
 case 'clear-saved-filters':
 case 'clear-search-filters':
     button.form.elements.q.focus({preventScroll: true});
-    updateRouteQuery({q: null, category: null, titles_only: null, page: null});
+    updateRouteQuery({q: null, category: null, titles_only: null, include_subcategories: null, page: null});
     break;
 case 'page':goToPage(button.dataset.page);break;
 case 'post-jump':openPostJump();break;
@@ -4234,6 +4240,7 @@ case 'search-filters':
         q: values.q.trim() || null,
         category: values.category || null,
         titles_only: values.titles_only === '1' ? '1' : null,
+        include_subcategories: values.category && values.include_subcategories === '1' ? '1' : null,
         page: null,
     });
     break;
@@ -4449,6 +4456,12 @@ document.addEventListener('input', event => {
     if (event.target.matches('[data-form="private-message"] [name="recipient_query"]')) clearMessageRecipients(event.target.form);
 });
 document.addEventListener('change',event=>{if(event.target.id==='locale-picker'){changeLocale(event.target);return;}if(event.target.matches('[data-form="import"] input[name=file]')){state.importPreviewOK=false;state.importFile=event.target.files[0]||null;state.importReport=null;const result=$('#import-result');if(result)result.innerHTML='';}});
+document.addEventListener('change', event => {
+    if (event.target.id !== 'search-category') return;
+    const subcategories = event.target.form.elements.include_subcategories;
+    subcategories.disabled = !event.target.value;
+    if (subcategories.disabled) subcategories.checked = false;
+});
 $('#sidebar-backdrop').addEventListener('click',closeSidebar);
 mobileSidebar.addEventListener('change', event => { if (!event.matches) closeSidebar(); });
 $('#sidebar').addEventListener('click', event => {

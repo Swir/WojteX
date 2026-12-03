@@ -266,6 +266,7 @@
   "ui.feed.saved_search": "Szukaj w zapisanych",
   "ui.feed.search_query": "Szukaj na forum",
   "ui.feed.search_scope": "Szukaj w",
+  "ui.feed.search_subcategories": "Uwzględnij poddziały",
   "ui.feed.search_titles_and_posts": "Tytuły i treść postów",
   "ui.feed.search_titles_only": "Tylko tytuły",
   "ui.feed.search_titles_empty_help": "Zmień frazę lub rozszerz wyszukiwanie na treść postów.",

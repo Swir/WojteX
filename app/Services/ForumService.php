@@ -83,15 +83,33 @@ class ForumService
         return self::categoryAccess($category, $user, 'reply');
     }
 
-    public static function visibleCategoryIds(?User $user): array
+    public static function visibleCategoryIds(?User $user, ?int $rootId = null): array
     {
         if ($user?->is_banned) return [];
         $all = DB::table('categories')->get()->keyBy('id')->all();
-        if (self::isModerator($user)) return array_keys($all);
-        $access = CategoryAccess::accessMap($all, self::memberCategoryGrants($user), $user !== null);
-        return array_values(array_map('intval', array_keys(array_filter($access,
-            static fn (array $permissions): bool => $permissions['view']
-        ))));
+        $visible = array_keys($all);
+        if (!self::isModerator($user)) {
+            $access = CategoryAccess::accessMap($all, self::memberCategoryGrants($user), $user !== null);
+            $visible = array_keys(array_filter($access, static fn (array $permissions): bool => $permissions['view']));
+        }
+        if ($rootId === null) return $visible;
+        if (!in_array($rootId, $visible, true)) return [];
+
+        $children = [];
+        foreach ($visible as $id) {
+            $children[$all[$id]->parent_id ?? 0][] = $id;
+        }
+
+        $branch = [$rootId];
+        $seen = [$rootId => true];
+        for ($index = 0; $index < count($branch); $index++) {
+            foreach ($children[$branch[$index]] ?? [] as $childId) {
+                if (isset($seen[$childId])) continue;
+                $seen[$childId] = true;
+                $branch[] = $childId;
+            }
+        }
+        return $branch;
     }
 
     public static function categories(?User $user): array
@@ -133,9 +151,9 @@ class ForumService
         ];
     }
 
-    public static function visibleThreads(?User $user): Builder
+    public static function visibleThreads(?User $user, ?int $rootId = null): Builder
     {
-        return DB::table('threads as t')->whereIn('t.category_id', self::visibleCategoryIds($user));
+        return DB::table('threads as t')->whereIn('t.category_id', self::visibleCategoryIds($user, $rootId));
     }
 
     public static function withOpeningPostOnly(Builder $threads): Builder
@@ -146,9 +164,9 @@ class ForumService
             ->whereNotExists((clone $posts)->offset(1)->limit(1));
     }
 
-    public static function threadQuery(?User $user): Builder
+    public static function threadQuery(?User $user, ?int $rootId = null): Builder
     {
-        return self::visibleThreads($user)
+        return self::visibleThreads($user, $rootId)
             ->select('t.*')
             ->selectSub(DB::table('posts')->selectRaw('COUNT(*)')->whereColumn('thread_id','t.id'),'posts_count')
             ->selectSub(DB::table('posts')->select('body')->whereColumn('thread_id','t.id')->orderBy('id')->limit(1),'first_body')

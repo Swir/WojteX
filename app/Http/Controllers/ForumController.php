@@ -62,6 +62,7 @@ class ForumController extends Controller
     {
         $data = $request->validate([
             'category' => 'nullable|integer|min:1',
+            'include_subcategories' => 'nullable|boolean',
             'q' => 'nullable|string|max:150',
             'titles_only' => 'nullable|boolean',
             'sort' => 'nullable|in:latest,newest,popular,unanswered,recently_saved',
@@ -75,8 +76,10 @@ class ForumController extends Controller
         $titlesOnly = $request->boolean('titles_only');
         $bookmarked = $request->boolean('bookmarked');
         $user = $request->user();
-        $query = Forum::threadQuery($user);
-        if (!empty($data['category'])) $query->where('t.category_id', $data['category']);
+        $category = isset($data['category']) ? (int) $data['category'] : null;
+        $root = $request->boolean('include_subcategories') ? $category : null;
+        $query = Forum::threadQuery($user, $root);
+        if ($category !== null && $root === null) $query->where('t.category_id', $category);
         if ($term !== '') {
             // Search literal text within visible threads; SQL wildcard characters
             // supplied by visitors must not expand into accidental full scans.

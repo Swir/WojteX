@@ -266,6 +266,7 @@
   "ui.feed.saved_search": "Search saved topics",
   "ui.feed.search_query": "Search the forum",
   "ui.feed.search_scope": "Search in",
+  "ui.feed.search_subcategories": "Include subcategories",
   "ui.feed.search_titles_and_posts": "Titles and post content",
   "ui.feed.search_titles_only": "Titles only",
   "ui.feed.search_titles_empty_help": "Try another phrase or include post content in the search.",
