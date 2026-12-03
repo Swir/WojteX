@@ -3,6 +3,7 @@
 ## Unreleased
 
 - Send a question to the AI assistant with Ctrl or Command and Enter.
+- See how much of the question's character limit is used while typing or switching categories.
 
 ## 0.1.0 — 2026-12-03
 
