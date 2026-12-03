@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Send a question to the AI assistant with Ctrl or Command and Enter.
+
 ## 0.1.0 — 2026-12-03
 
 First stable release of WojteX Forum.

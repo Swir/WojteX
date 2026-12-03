@@ -1719,7 +1719,7 @@ function assistantQuestions() {
             <label class="field"><span>${tx('ui.assistant.question')}</span>
                 <textarea name="question" rows="2" maxlength="500" required aria-describedby="assistant-question-help"></textarea>
             </label>
-            <button type="submit" class="button button-primary">${icon('spark')}${tx('ui.assistant.ask')}</button>
+            <button type="submit" class="button button-primary" ${editorSubmitShortcut('ui.assistant.ask')}>${icon('spark')}${tx('ui.assistant.ask')}</button>
             <div class="wx-assistant-question-examples" data-assistant-question-examples role="group" aria-label="${tx('ui.assistant.question_examples')}">
                 <button type="button" class="button button-ghost">${tx('ui.assistant.question_activity')}</button>
                 <button type="button" class="button button-ghost">${tx('ui.assistant.question_unanswered')}</button>
@@ -4753,16 +4753,16 @@ document.addEventListener('keydown', event => {
         }
         return;
     }
-    if (editorCommand && !event.shiftKey && event.target.matches('.editor textarea')) {
-        if (key === 'enter') {
-            const form = event.target.form;
-            const submit = form && $('[data-editor-submit]', form);
-            if (submit) {
-                event.preventDefault();
-                if (!event.repeat && !submit.disabled) form.requestSubmit(submit);
-                return;
-            }
+    if (editorCommand && !event.shiftKey && key === 'enter' && event.target.matches('textarea')) {
+        const form = event.target.form;
+        const submit = form && $('[data-editor-submit]', form);
+        if (submit) {
+            event.preventDefault();
+            if (!event.repeat && !submit.disabled) form.requestSubmit(submit);
+            return;
         }
+    }
+    if (editorCommand && !event.shiftKey && event.target.matches('.editor textarea')) {
         const control = $$('[data-editor-shortcut]', editor)
             .find(button => button.dataset.editorShortcut === key && !button.disabled);
         if (control) {
