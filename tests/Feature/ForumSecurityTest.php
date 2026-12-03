@@ -146,6 +146,35 @@ class ForumSecurityTest extends TestCase
         $this->getJson('/api/threads?q=100%25&titles_only=unknown')->assertUnprocessable();
     }
 
+    public function test_search_can_include_all_visible_levels_of_a_selected_category(): void
+    {
+        $author = $this->user();
+        $root = $this->category();
+        $child = $this->category();
+        $grandchild = $this->category();
+        $private = $this->category(true);
+        $shielded = $this->category();
+        DB::table('categories')->whereIn('id', [$child, $private])->update(['parent_id' => $root]);
+        DB::table('categories')->where('id', $grandchild)->update(['parent_id' => $child]);
+        DB::table('categories')->where('id', $shielded)->update(['parent_id' => $private]);
+        [$rootTopic] = $this->thread($author, $root, 'Notebook in root');
+        [$childTopic] = $this->thread($author, $child, 'Notebook in child');
+        [$deepTopic] = $this->thread($author, $grandchild, 'Notebook in grandchild');
+        $this->thread($author, $child, 'Another guide', false, 'A notebook mentioned in the post.');
+        $this->thread($author, $private, 'Notebook in private category');
+        $this->thread($author, $shielded, 'Notebook behind private ancestor');
+        $this->thread($author, $this->category(), 'Notebook in unrelated category');
+        $query = '/api/threads?q=Notebook&titles_only=1&category=';
+
+        $this->getJson($query.$root)->assertOk()->assertJsonPath('total', 1)->assertJsonPath('data.0.id', $rootTopic);
+        $branch = $this->getJson($query.$root.'&include_subcategories=1')->assertOk()->assertJsonPath('total', 3);
+        $this->assertEqualsCanonicalizing([$rootTopic, $childTopic, $deepTopic], array_column($branch->json('data'), 'id'));
+        $this->getJson($query.$private.'&include_subcategories=1')->assertOk()->assertJsonPath('total', 0);
+        $this->getJson($query.$root.'&include_subcategories=bad')->assertUnprocessable();
+        $this->actingAs($this->user('moderator'));
+        $this->getJson($query.$root.'&include_subcategories=1')->assertOk()->assertJsonPath('total', 5);
+    }
+
     public function test_topic_creation_order_combines_search_and_category_with_pins_and_stable_ties(): void
     {
         $author = $this->user();

@@ -324,7 +324,10 @@
 }
 .wx-feed-filters .field { flex: 1 1 11rem; min-width: 0; margin: 0; }
 .wx-feed-filters .field > span { color: var(--muted); font-size: 13px; }
-.wx-feed-filters input, .wx-feed-filters select { min-height: 44px; font-size: 16px; }
+.wx-feed-filters input:not([type="checkbox"]), .wx-feed-filters select { min-height: 44px; font-size: 16px; }
+.wx-feed-filters .wx-search-subcategories { align-items: center; min-height: 44px; margin: 0; }
+.wx-search-subcategories input { flex: none; margin: 0; }
+.wx-search-subcategories input:disabled + span { color: var(--faint); }
 .wx-feed-filter-actions { display: flex; flex-wrap: wrap; gap: 8px; }
 .wx-feed-filter-actions .button { min-height: 44px; }
 .wx-feed-filters :is(input, select, button):focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }

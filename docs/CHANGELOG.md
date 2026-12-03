@@ -25,6 +25,7 @@
 - Rank exact titles and titles starting with the query first in quick search suggestions.
 - Search only topic titles from the full results page while keeping category and sort filters.
 - Reopen the search within a discussion with the last submitted phrase, author and result order, or clear the filters to start again.
+- Include accessible subcategories at every level when searching a selected category.
 
 ## 0.1.0-beta.3 — 2026-12-01
 
