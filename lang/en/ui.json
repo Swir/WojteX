@@ -649,6 +649,7 @@
   "ui.assistant.answer_sources": "Discussions referenced in the answer",
   "ui.assistant.answer": "Assistant’s answer",
   "ui.assistant.copy_answer": "Copy answer",
+  "ui.assistant.download_answer": "Download answer (.txt)",
   "ui.assistant.answer_copied": "AI answer copied.",
   "ui.assistant.model": "Ollama model configured on this server: :model",
   "ui.assistant.check": "Check Ollama connection",
