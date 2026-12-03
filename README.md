@@ -1,6 +1,6 @@
 # WojteX Forum
 
-**0.1.0 · wydanie stabilne · by Swir**
+**0.1.1 · wydanie stabilne · by Swir**
 
 Samodzielnie hostowane forum z polskim i angielskim interfejsem, panelem administracji i wyborem wyglądu dla każdego odwiedzającego. Projekt rozwija wcześniejszy prototyp Veyra; nazwy niektórych wewnętrznych klas i ustawień zachowano dla zgodności.
 
@@ -19,7 +19,7 @@ Zakres testów i obsługiwanej aktualizacji opisuje [kontrola wydania](docs/RELE
 
 ## Pobierz i zainstaluj
 
-Pobierz **WojteX-0.1.0-install.zip** z [wydania 0.1.0](https://github.com/Swir/WojteX/releases/tag/v0.1.0). Paczka zawiera zależności PHP w `vendor/`. Archiwa GitHub „Source code” wymagają uruchomienia `composer install`.
+Pobierz **WojteX-0.1.1-install.zip** z [wydania 0.1.1](https://github.com/Swir/WojteX/releases/tag/v0.1.1). Paczka zawiera zależności PHP w `vendor/`. Archiwa GitHub „Source code” wymagają uruchomienia `composer install`.
 
 - [Instalacja po polsku](docs/INSTALL_PL.md)
 - [Installation in English](docs/QUICKSTART_EN.md)
@@ -62,4 +62,4 @@ Kod projektu: MIT, © 2026 Swir. Zależności mają własne licencje — patrz [
 
 ---
 
-**English:** WojteX 0.1.0 is the first stable release of the self-hosted forum with Polish and English interfaces. Download the installer ZIP for bundled PHP dependencies. Start with the [English installation guide](docs/QUICKSTART_EN.md).
+**English** — WojteX 0.1.1 is a stable release of the self-hosted forum with Polish and English interfaces. Download the installer ZIP for bundled PHP dependencies. Start with the [English installation guide](docs/QUICKSTART_EN.md).
