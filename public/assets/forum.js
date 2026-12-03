@@ -969,7 +969,13 @@ function postCard(p, number) {
         </div>
     </article>`;
 }
-function formatBytes(bytes){const unit=bytes>=1024*1024?'megabyte':'kilobyte';const value=bytes>=1024*1024?bytes/1024/1024:Math.ceil(bytes/1024);return new Intl.NumberFormat(activeLocale(),{style:'unit',unit,unitDisplay:'short',maximumFractionDigits:1}).format(value);}
+function formatAttachmentSize(bytes) {
+    const [unit, divisor] = bytes >= 1024 ** 3 ? ['GiB', 1024 ** 3]
+        : bytes >= 1024 ** 2 ? ['MiB', 1024 ** 2]
+        : bytes >= 1024 ? ['KiB', 1024] : ['B', 1];
+    const amount = new Intl.NumberFormat(activeLocale(), {maximumFractionDigits: 1}).format(bytes / divisor);
+    return `${amount} ${unit}`;
+}
 
 function postAttachments(attachments) {
     if (!attachments?.length) return '';
@@ -977,7 +983,7 @@ function postAttachments(attachments) {
         const id = Number(file.id);
         const name = file.name || file.original_name || tr('ui.post.attachment');
         return `<div class="wx-attachment-actions" data-attachment-link-row>
-            <a class="attachment" href="/attachments/${id}" target="_blank" rel="noopener noreferrer">${icon('paperclip')}${e(name)}${file.size ? `<span class="muted">(${formatBytes(file.size)})</span>` : ''}</a>
+            <a class="attachment" href="/attachments/${id}" target="_blank" rel="noopener noreferrer">${icon('paperclip')}${e(name)}${file.size ? `<span class="muted">(${e(formatAttachmentSize(file.size))})</span>` : ''}</a>
             ${file.preview_url ? `<button type="button" class="button button-small button-secondary" data-action="preview-attachment" data-id="${id}" data-name="${e(name)}" aria-label="${tx('ui.attachment.preview_label', {name})}">${icon('eye')}${tx('ui.attachment.preview')}</button>` : ''}
             ${attachmentCopyButton(name)}
             <p class="wx-attachment-copy-status" data-attachment-copy-status role="status"></p>
@@ -2978,6 +2984,7 @@ async function loadThreadAttachments(form, {term, author, kind, sort}, cursor = 
         form.dataset.sort = sort;
         $('[data-action="thread-attachments-clear"]', form).hidden = !term && !author && !kind;
         list.replaceChildren();
+        list.dataset.totalBytes = '0';
         refreshThreadAttachmentCopy(form, false);
         more.hidden = true;
         more.dataset.before = '';
@@ -3008,7 +3015,7 @@ async function loadThreadAttachments(form, {term, author, kind, sort}, cursor = 
                 : authorLabel;
             return `<li data-attachment-link-row>
                 <div class="wx-thread-attachment-links">
-                    <a class="attachment" href="/attachments/${Number(file.id)}" data-attachment-name="${e(file.name)}" target="_blank" rel="noopener noreferrer">${icon('download')}${e(file.name)} <span class="muted">(${e(formatBytes(file.size))})</span></a>
+                    <a class="attachment" href="/attachments/${Number(file.id)}" data-attachment-name="${e(file.name)}" target="_blank" rel="noopener noreferrer">${icon('download')}${e(file.name)} <span class="muted">(${e(formatAttachmentSize(file.size))})</span></a>
                     <a class="button button-small button-ghost" href="#/thread/${thread}?post=${Number(file.post_id)}" aria-label="${tx('ui.attachment.thread_source_label', {name: file.name})}" data-action="thread-attachment-post" data-id="${Number(file.post_id)}">${tx('ui.attachment.thread_source')}${icon('arrow-up-right')}</a>
                     ${attachmentCopyButton(file.name)}
                 </div>
@@ -3027,7 +3034,10 @@ async function loadThreadAttachments(form, {term, author, kind, sort}, cursor = 
         }).join(''));
         const shown = list.children.length;
         if (shown !== previous) refreshThreadAttachmentCopy(form, shown > 0);
-        status.textContent = shown ? tr('ui.attachment.thread_shown', {count: count(shown)})
+        const totalBytes = result.data.reduce((total, file) => total + file.size, Number(list.dataset.totalBytes));
+        list.dataset.totalBytes = String(totalBytes);
+        status.textContent = shown ? tr('ui.attachment.thread_shown', {count: count(shown)}) + ' · '
+            + tr('ui.attachment.thread_shown_size', {size: formatAttachmentSize(totalBytes)})
             : tr(kind || author ? 'ui.attachment.thread_no_filter_match' : term ? 'ui.attachment.thread_no_match' : 'ui.attachment.thread_empty');
         more.hidden = !result.next_before;
         more.textContent = tr('ui.thread_search.more');
@@ -3220,13 +3230,6 @@ function postAttachmentQueue(picker) {
     return postAttachmentQueues.get(picker);
 }
 
-function formatQueuedAttachmentSize(bytes) {
-    const [unit, divisor] = bytes >= 1024 * 1024 ? ['MiB', 1024 * 1024]
-        : bytes >= 1024 ? ['KiB', 1024] : ['B', 1];
-    const amount = new Intl.NumberFormat(activeLocale(), {maximumFractionDigits: 1}).format(bytes / divisor);
-    return `${amount} ${unit}`;
-}
-
 function renderPostAttachmentQueue(picker, statusMessage = '') {
     const queue = postAttachmentQueue(picker);
     const list = $('[data-attachment-queue]', picker);
@@ -3235,7 +3238,7 @@ function renderPostAttachmentQueue(picker, statusMessage = '') {
     const slots = Number(picker.dataset.slots);
     const queueSummary = queue.length ? tr('ui.attachment.queue_summary', {
         files: counted(queue.length, 'files'),
-        size: formatQueuedAttachmentSize(queue.reduce((total, entry) => total + entry.file.size, 0)),
+        size: formatAttachmentSize(queue.reduce((total, entry) => total + entry.file.size, 0)),
     }) : '';
     const composer = picker.closest('.composer-attachment');
     if (composer) {
@@ -3248,7 +3251,7 @@ function renderPostAttachmentQueue(picker, statusMessage = '') {
     list.hidden = !queue.length;
     $('[data-attachment-queue-feedback]', picker).textContent = '';
     list.innerHTML = queue.map(({file, key, invalid, error, imageMime}, index) => `<li tabindex="-1">
-        <div><span>${tx('ui.attachment.selection', {name: file.name, size: formatQueuedAttachmentSize(file.size)})}</span>
+        <div><span>${tx('ui.attachment.selection', {name: file.name, size: formatAttachmentSize(file.size)})}</span>
         ${invalid || error ? `<small class="wx-attachment-file-error">${e(invalid || error)}</small>` : ''}</div>
         ${queue.length > 1 ? `<button type="button" class="button button-small button-ghost" data-action="prioritize-post-attachment" data-key="${key}" aria-label="${tx('ui.attachment.prioritize_file', {name: file.name})}" ${uploading || index === 0 ? 'disabled' : ''}>${tx('ui.attachment.send_first')}</button>` : ''}
         <button type="button" class="button button-small button-ghost" data-action="remove-post-attachment" data-key="${key}" aria-label="${tx('ui.attachment.remove_file', {name: file.name})}" ${uploading ? 'disabled' : ''}>${tx('ui.common.delete')}</button>

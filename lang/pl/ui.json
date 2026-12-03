@@ -511,6 +511,7 @@
   "ui.attachment.thread_no_filter_match": "Nie znaleziono plików pasujących do filtrów.",
   "ui.attachment.thread_loading": "Wczytywanie plików…",
   "ui.attachment.thread_shown": "Liczba wyświetlonych plików: :count",
+  "ui.attachment.thread_shown_size": "Łącznie :size",
   "ui.attachment.thread_copy_links": "Kopiuj linki z listy",
   "ui.attachment.thread_copy_markdown": "Kopiuj jako Markdown",
   "ui.attachment.thread_link_addresses": "Adresy plików z listy",
