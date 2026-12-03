@@ -13,23 +13,25 @@ class AttachmentController extends Controller
 {
     public function forThread(Request $request, int $id)
     {
-        $largest = $request->input('sort') === 'largest';
+        $bySize = in_array($request->input('sort'), ['largest', 'smallest'], true);
         $data = $request->validate([
             'q' => 'nullable|string|max:150',
             'author' => 'nullable|string|min:2|max:50',
             'kind' => 'nullable|string|in:images,other,pdf,text,zip',
-            'sort' => 'nullable|string|in:recent,oldest,largest',
+            'sort' => 'nullable|string|in:recent,oldest,largest,smallest',
             'before' => 'nullable|required_with:before_size|integer|min:1',
             'before_size' => [
                 'nullable', 'integer', 'min:0',
-                Rule::requiredIf($largest && $request->filled('before')),
-                Rule::prohibitedIf(!$largest),
+                Rule::requiredIf($bySize && $request->filled('before')),
+                Rule::prohibitedIf(!$bySize),
             ],
         ]);
         $visible = Forum::visibleThreads($request->user())->where('t.id', $id);
         abort_unless($visible->exists(), 404, __('server.thread_unavailable'));
 
-        $oldest = ($data['sort'] ?? null) === 'oldest';
+        $ascending = in_array($data['sort'] ?? null, ['oldest', 'smallest'], true);
+        $direction = $ascending ? 'asc' : 'desc';
+        $afterCursor = $ascending ? '>' : '<';
         $query = DB::table('attachments')->join('posts', 'posts.id', '=', 'attachments.post_id')
             ->leftJoin('users as post_author', 'post_author.id', '=', 'posts.user_id')
             ->whereIn('posts.thread_id', $visible->select('t.id'));
@@ -47,20 +49,20 @@ class AttachmentController extends Controller
             'zip' => $query->whereIn('attachments.mime', ['application/zip', 'application/x-zip-compressed', 'application/x-zip']),
             default => null,
         };
-        if ($largest) {
-            $query->orderByDesc('attachments.size');
+        if ($bySize) {
+            $query->orderBy('attachments.size', $direction);
             if (isset($data['before'])) {
                 $query->where(static fn ($after) => $after
-                    ->where('attachments.size', '<', $data['before_size'])
+                    ->where('attachments.size', $afterCursor, $data['before_size'])
                     ->orWhere(static fn ($sameSize) => $sameSize->where('attachments.size', $data['before_size'])
-                        ->where('attachments.id', '<', $data['before'])));
+                        ->where('attachments.id', $afterCursor, $data['before'])));
             }
         } elseif (isset($data['before'])) {
-            $query->where('attachments.id', $oldest ? '>' : '<', $data['before']);
+            $query->where('attachments.id', $afterCursor, $data['before']);
         }
 
         $pageSize = 12;
-        $rows = $query->orderBy('attachments.id', $oldest ? 'asc' : 'desc')->limit($pageSize + 1)
+        $rows = $query->orderBy('attachments.id', $direction)->limit($pageSize + 1)
             ->get([
                 'attachments.id', 'attachments.post_id', 'attachments.name', 'attachments.mime', 'attachments.size',
                 'attachments.created_at as uploaded_at', 'post_author.name as author',
@@ -80,7 +82,7 @@ class AttachmentController extends Controller
             ])->values(),
             'next_before' => $last ? (int) $last->id : null,
         ];
-        if ($largest) $result['next_before_size'] = $last ? (int) $last->size : null;
+        if ($bySize) $result['next_before_size'] = $last ? (int) $last->size : null;
 
         return response()->json($result)->header('Cache-Control', 'private, no-store');
     }

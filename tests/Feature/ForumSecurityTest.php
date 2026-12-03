@@ -1458,6 +1458,15 @@ class ForumSecurityTest extends TestCase
         $zipWindows = $attach($posts[3], 'plan-windows.zip', 16384, 'application/x-zip-compressed');
         $attach($posts[3], 'other-name.txt', 16384);
         $attachments = '/api/threads/'.$thread.'/attachments';
+        $smallestUrl = $attachments.'?sort=smallest&q=plan&kind=text';
+        $smallestPage = $this->getJson($smallestUrl)->assertOk()->assertJsonCount(12, 'data')
+            ->assertJsonPath('next_before', $tied[9])->assertJsonPath('next_before_size', 2048);
+        $this->assertSame([$empty, $small, ...array_slice($tied, 0, 10)], array_column($smallestPage->json('data'), 'id'));
+        $smallestNext = $this->getJson($smallestUrl.'&before='.$tied[9].'&before_size=2048')->assertOk()
+            ->assertJsonPath('next_before', null)->assertJsonPath('next_before_size', null);
+        $this->assertSame([$tied[10], $tied[11], $large], array_column($smallestNext->json('data'), 'id'));
+        $this->getJson($smallestUrl.'&before='.$tied[9])->assertUnprocessable()->assertJsonValidationErrors('before_size');
+
         $url = $attachments.'?sort=largest&q=plan&kind=text';
 
         $firstPage = $this->getJson($url)->assertOk()->assertJsonCount(12, 'data')
