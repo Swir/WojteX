@@ -511,6 +511,7 @@
   "ui.attachment.thread_no_filter_match": "No files match the selected filters.",
   "ui.attachment.thread_loading": "Loading files…",
   "ui.attachment.thread_shown": "Files shown: :count",
+  "ui.attachment.thread_shown_size": "Total :size",
   "ui.attachment.thread_copy_links": "Copy links from list",
   "ui.attachment.thread_copy_markdown": "Copy as Markdown",
   "ui.attachment.thread_link_addresses": "File URLs from the list",
