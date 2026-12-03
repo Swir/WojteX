@@ -1749,6 +1749,13 @@ function prepareAssistantQuestion(overview) {
     updateExamples();
 }
 
+function clearInaccessibleAssistantResult(result, entries, error) {
+    if (![401, 403, 404].includes(error.status)) return;
+    entries.delete(result);
+    result.replaceChildren();
+    result.hidden = true;
+}
+
 async function askAssistant(form, question) {
     const {assistantCategory, assistantCategoryName} = form.closest('[data-assistant-overview]').dataset;
     const panel = form.closest('.wx-assistant-briefing');
@@ -1775,11 +1782,7 @@ async function askAssistant(form, question) {
         $('h3', result).focus();
     } catch (error) {
         if (!form.isConnected) return;
-        if ([401, 403, 404].includes(error.status)) {
-            assistantAnswers.delete(result);
-            result.replaceChildren();
-            result.hidden = true;
-        }
+        clearInaccessibleAssistantResult(result, assistantAnswers, error);
         throw error;
     } finally {
         status.textContent = '';
@@ -1793,16 +1796,12 @@ async function generateAssistantBriefing(button) {
     const status = $('[data-assistant-briefing-status]', panel);
     const result = $('[data-assistant-briefing-result]', panel);
     status.textContent = tr('ui.assistant.generating_briefing');
-    result.hidden = true;
     try {
         const {metrics, briefing} = await request('/api/admin/assistant/briefing', {
             method: 'POST', body: {category_id: Number(assistantCategory) || null},
         });
         if (!button.isConnected) return;
-        $$('[data-assistant-metric]', panel).forEach(metric => {
-            metric.textContent = count(metrics[metric.dataset.assistantMetric]);
-        });
-        result.innerHTML = `<h4 tabindex="-1">${tx('ui.assistant.briefing_summary')}</h4>
+        const content = `<h4 tabindex="-1">${tx('ui.assistant.briefing_summary')}</h4>
             <p class="wx-assistant-text">${e(briefing.summary)}</p>
             ${briefing.priorities.length ? `<h4>${tx('ui.assistant.briefing_priorities')}</h4>
                 <ol class="wx-assistant-priorities">${briefing.priorities.map(priority => `<li>
@@ -1811,11 +1810,17 @@ async function generateAssistantBriefing(button) {
                 </li>`).join('')}</ol>` : ''}
             <button type="button" class="button button-secondary" data-action="assistant-copy-briefing">${tx('ui.assistant.copy_briefing')}</button>
             <button type="button" class="button button-secondary" data-action="assistant-download-briefing">${icon('download')}${tx('ui.assistant.download_briefing')}</button>`;
+        $$('[data-assistant-metric]', panel).forEach(metric => {
+            metric.textContent = count(metrics[metric.dataset.assistantMetric]);
+        });
+        result.innerHTML = content;
         assistantBriefings.set(result, {metrics, briefing, category: assistantCategoryName});
         result.hidden = false;
         $('h4', result).focus();
     } catch (error) {
-        if (button.isConnected) throw error;
+        if (!button.isConnected) return;
+        clearInaccessibleAssistantResult(result, assistantBriefings, error);
+        throw error;
     } finally {
         status.textContent = '';
     }
