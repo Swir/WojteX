@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.1.1 — 2026-12-03
 
 - Send a question to the AI assistant with Ctrl or Command and Enter.
 - See how much of the question's character limit is used while typing or switching categories.
