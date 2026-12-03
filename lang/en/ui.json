@@ -96,6 +96,7 @@
   "ui.thread_search.submit": "Search",
   "ui.thread_search.minimum": "Enter at least two characters.",
   "ui.thread_search.loading": "Searching posts…",
+  "ui.thread_search.failed": "Could not load results. Try again.",
   "ui.thread_search.results": "Results for “:query” (:count)",
   "ui.thread_search.empty": "No results for “:query”.",
   "ui.thread_search.more": "Show more",

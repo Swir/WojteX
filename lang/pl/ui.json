@@ -96,6 +96,7 @@
   "ui.thread_search.submit": "Szukaj",
   "ui.thread_search.minimum": "Wpisz co najmniej dwa znaki.",
   "ui.thread_search.loading": "Szukam we wpisach…",
+  "ui.thread_search.failed": "Nie udało się wczytać wyników. Spróbuj ponownie.",
   "ui.thread_search.results": "Wyniki dla „:query” (:count)",
   "ui.thread_search.empty": "Brak wyników dla „:query”.",
   "ui.thread_search.more": "Pokaż więcej",
