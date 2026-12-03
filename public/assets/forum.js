@@ -1803,7 +1803,8 @@ async function generateAssistantBriefing(button) {
                     <button type="button" class="button button-ghost" data-action="assistant-topic-select" data-id="${Number(priority.topic_id)}"><strong>${e(priority.title)}</strong></button>
                     <p class="wx-assistant-text">${e(priority.reason)}</p>
                 </li>`).join('')}</ol>` : ''}
-            <button type="button" class="button button-secondary" data-action="assistant-copy-briefing">${tx('ui.assistant.copy_briefing')}</button>`;
+            <button type="button" class="button button-secondary" data-action="assistant-copy-briefing">${tx('ui.assistant.copy_briefing')}</button>
+            <button type="button" class="button button-secondary" data-action="assistant-download-briefing">${icon('download')}${tx('ui.assistant.download_briefing')}</button>`;
         assistantBriefings.set(result, {metrics, briefing, category: assistantCategoryName});
         result.hidden = false;
         $('h4', result).focus();
@@ -1836,11 +1837,7 @@ function assistantTopicUrl(id) {
     return location.origin + location.pathname + '#/thread/' + Number(id);
 }
 
-async function copyAssistantBriefing(button) {
-    const result = button.closest('[data-assistant-briefing-result]');
-    const data = assistantBriefings.get(result);
-    if (!data) return;
-    const {metrics, briefing, category} = data;
+function assistantBriefingText({metrics, briefing, category}) {
     const sections = [
         tr('ui.assistant.briefing'),
         Object.entries(assistantMetricLabels).map(([key, label]) => `${tr(label)} · ${count(metrics[key])}`).join('\n'),
@@ -1853,9 +1850,28 @@ async function copyAssistantBriefing(button) {
         );
         sections.push(tr('ui.assistant.briefing_priorities') + '\n\n' + priorities.join('\n\n'));
     }
-    await copyAssistantText(button, result, sections.join('\n\n'), {
+    return sections.join('\n\n');
+}
+
+async function copyAssistantBriefing(button) {
+    const result = button.closest('[data-assistant-briefing-result]');
+    const data = assistantBriefings.get(result);
+    if (!data) return;
+    await copyAssistantText(button, result, assistantBriefingText(data), {
         title: 'ui.assistant.copy_briefing', label: 'ui.assistant.briefing', copied: 'ui.assistant.briefing_copied',
     });
+}
+
+function downloadAssistantBriefing(button) {
+    const data = assistantBriefings.get(button.closest('[data-assistant-briefing-result]'));
+    if (!data) return;
+    const file = new Blob([assistantBriefingText(data)], {type: 'text/plain;charset=utf-8'});
+    const url = URL.createObjectURL(file);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = `wojtex-briefing-${new Date().toISOString().slice(0, 10)}.txt`;
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
 async function copyAssistantReview(button) {
@@ -4176,6 +4192,7 @@ case 'assistant-category-clear':await changeAssistantCategory(button.closest('[d
 case 'assistant-unanswered-more':await loadMoreUnanswered(button);break;
 case 'assistant-briefing':await generateAssistantBriefing(button);break;
 case 'assistant-copy-briefing':await copyAssistantBriefing(button);break;
+case 'assistant-download-briefing':downloadAssistantBriefing(button);break;
 case 'assistant-copy-answer':await copyAssistantAnswer(button);break;
 case 'assistant-copy-review':await copyAssistantReview(button);break;
 case 'assistant-model-check':await checkAssistantModel(button);break;

@@ -34,6 +34,7 @@
 - Browse a discussion's attachments from smallest to largest while keeping the active filters.
 - See the combined size of the files currently displayed in the discussion's attachment list.
 - Clear the upload queue in one step and undo it to restore the files in order.
+- Download an AI briefing as a dated text file with activity counts, priorities and links to discussions.
 
 ## 0.1.0-beta.3 — 2026-12-01
 
