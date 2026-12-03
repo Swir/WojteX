@@ -36,6 +36,7 @@
 - Clear the upload queue in one step and undo it to restore the files in order.
 - Download an AI briefing as a dated text file with activity counts, priorities and links to discussions.
 - Download an AI topic review with its recommendation, reasoning and direct links to the source posts.
+- Download an AI answer with the original question, selected category and links to cited discussions.
 
 ## 0.1.0-beta.3 — 2026-12-01
 

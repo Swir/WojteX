@@ -1769,7 +1769,8 @@ async function askAssistant(form, question) {
                     <button type="button" class="button button-ghost" data-action="assistant-topic-select" data-id="${Number(topic.id)}"><strong>${e(topic.title)}</strong></button>
                     <a class="button button-ghost" href="#/thread/${Number(topic.id)}">${tx('ui.assistant.open_topic')}${icon('arrow-up-right')}</a>
                 </li>`).join('')}</ul>` : ''}
-            <button type="button" class="button button-secondary" data-action="assistant-copy-answer">${tx('ui.assistant.copy_answer')}</button>`;
+            <button type="button" class="button button-secondary" data-action="assistant-copy-answer">${tx('ui.assistant.copy_answer')}</button>
+            <button type="button" class="button button-secondary" data-action="assistant-download-answer">${icon('download')}${tx('ui.assistant.download_answer')}</button>`;
         assistantAnswers.set(result, {question, answer, sources, category: assistantCategoryName});
         result.hidden = false;
         $('h3', result).focus();
@@ -1815,11 +1816,7 @@ async function generateAssistantBriefing(button) {
     }
 }
 
-async function copyAssistantAnswer(button) {
-    const result = button.closest('[data-assistant-answer]');
-    const data = assistantAnswers.get(result);
-    if (!data) return;
-    const {question, answer, sources, category} = data;
+function assistantAnswerText({question, answer, sources, category}) {
     const sections = [question, answer];
     if (category) sections.unshift(tr('ui.assistant.category_scope', {name: category}));
     if (sources.length) {
@@ -1828,9 +1825,22 @@ async function copyAssistantAnswer(button) {
         );
         sections.push(tr('ui.assistant.answer_sources') + '\n\n' + topics.join('\n\n'));
     }
-    await copyAssistantText(button, result, sections.join('\n\n'), {
+    return sections.join('\n\n');
+}
+
+async function copyAssistantAnswer(button) {
+    const result = button.closest('[data-assistant-answer]');
+    const data = assistantAnswers.get(result);
+    if (!data) return;
+    await copyAssistantText(button, result, assistantAnswerText(data), {
         title: 'ui.assistant.copy_answer', label: 'ui.assistant.answer', copied: 'ui.assistant.answer_copied',
     });
+}
+
+function downloadAssistantAnswer(button) {
+    const result = button.closest('[data-assistant-answer]');
+    const data = assistantAnswers.get(result);
+    if (data && !result.hidden) downloadAssistantText(assistantAnswerText(data), 'wojtex-answer');
 }
 
 function assistantTopicUrl(id) {
@@ -4207,6 +4217,7 @@ case 'assistant-briefing':await generateAssistantBriefing(button);break;
 case 'assistant-copy-briefing':await copyAssistantBriefing(button);break;
 case 'assistant-download-briefing':downloadAssistantBriefing(button);break;
 case 'assistant-copy-answer':await copyAssistantAnswer(button);break;
+case 'assistant-download-answer':downloadAssistantAnswer(button);break;
 case 'assistant-copy-review':await copyAssistantReview(button);break;
 case 'assistant-download-review':downloadAssistantReview(button);break;
 case 'assistant-model-check':await checkAssistantModel(button);break;
@@ -4303,7 +4314,7 @@ document.addEventListener('click', async event => {
         'delete-post', 'delete-thread', 'delete-shout', 'format', 'editor-preview', 'editor-preview-section',
         'copy-code', 'wrap-code', 'message-reply', 'mailbox-conversation', 'admin-tab', 'ban-user', 'group-delete',
         'new-category', 'edit-category', 'category-visibility',
-        'assistant-download-briefing', 'assistant-download-review',
+        'assistant-download-briefing', 'assistant-download-review', 'assistant-download-answer',
     ];
     const busy = !immediate.includes(button.dataset.action);
     try {

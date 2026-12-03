@@ -649,6 +649,7 @@
   "ui.assistant.answer_sources": "Dyskusje przywołane w odpowiedzi",
   "ui.assistant.answer": "Odpowiedź asystenta",
   "ui.assistant.copy_answer": "Kopiuj odpowiedź",
+  "ui.assistant.download_answer": "Pobierz odpowiedź (.txt)",
   "ui.assistant.answer_copied": "Odpowiedź AI skopiowano.",
   "ui.assistant.model": "Model Ollama w konfiguracji serwera: :model",
   "ui.assistant.check": "Sprawdź połączenie z Ollamą",
