@@ -15,7 +15,7 @@
     <link rel="stylesheet" href="/assets/custom.css?v=0.1.0-beta.3">
     <script src="/assets/wojtex-appearance.js?v=0.1.0-beta.3"></script>
     <script src="/assets/wojtex-drafts.js?v=0.1.0-beta.3" defer></script>
-    <script src="/assets/forum.js?v=0.1.0-beta.3-briefing-download1" defer></script>
+    <script src="/assets/forum.js?v=0.1.0-beta.3-review-download1" defer></script>
 </head>
 <body>
     <a class="skip-link" href="#main-content" data-i18n="ui.nav.skip">{{ __('ui.nav.skip') }}</a>
