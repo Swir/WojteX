@@ -33,6 +33,7 @@
 - Refine discussion search by selecting an author's name from a result while keeping the applied phrase and order.
 - Browse a discussion's attachments from smallest to largest while keeping the active filters.
 - See the combined size of the files currently displayed in the discussion's attachment list.
+- Clear the upload queue in one step and undo it to restore the files in order.
 
 ## 0.1.0-beta.3 — 2026-12-01
 
