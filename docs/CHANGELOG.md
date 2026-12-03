@@ -26,6 +26,7 @@
 - Search only topic titles from the full results page while keeping category and sort filters.
 - Reopen the search within a discussion with the last submitted phrase, author and result order, or clear the filters to start again.
 - Include accessible subcategories at every level when searching a selected category.
+- Open scoped search from a category page, with visible subcategories included automatically.
 
 ## 0.1.0-beta.3 — 2026-12-01
 

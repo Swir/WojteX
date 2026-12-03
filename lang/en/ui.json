@@ -265,6 +265,7 @@
   "ui.feed.saved_latest_activity": "Latest activity",
   "ui.feed.saved_search": "Search saved topics",
   "ui.feed.search_query": "Search the forum",
+  "ui.feed.search_this_category": "Search this category",
   "ui.feed.search_scope": "Search in",
   "ui.feed.search_subcategories": "Include subcategories",
   "ui.feed.search_titles_and_posts": "Titles and post content",
