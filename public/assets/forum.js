@@ -3202,6 +3202,7 @@ const clipboardImageExtensions = new Map([
 const maxPostAttachmentSize = 5 * 1024 * 1024;
 const maxPostAttachments = 5;
 const postAttachmentQueues = new WeakMap();
+const clearedAttachmentQueues = new WeakMap();
 
 function postAttachmentPicker(name, required = false, slots = maxPostAttachments) {
     const hintId = `attachment-${name}-hint`;
@@ -3218,6 +3219,8 @@ function postAttachmentPicker(name, required = false, slots = maxPostAttachments
         ${required ? '<p class="wx-attachment-status" data-upload-queue-summary hidden></p>' : ''}
         <div class="wx-attachment-actions">
             <button type="button" class="button button-small button-secondary" data-action="remove-invalid-attachments" hidden>${tx('ui.attachment.remove_invalid_files')}</button>
+            <button type="button" class="button button-small button-ghost" data-action="clear-attachment-queue" hidden>${tx('ui.attachment.clear_queue')}</button>
+            <button type="button" class="button button-small button-secondary" data-action="undo-clear-attachment-queue" hidden>${tx('ui.attachment.undo_clear_queue')}</button>
         </div>
         <ol class="wx-attachment-selection" data-attachment-queue role="list" hidden></ol>
         <p class="sr-only" data-attachment-queue-feedback role="status"></p>
@@ -3265,6 +3268,8 @@ function renderPostAttachmentQueue(picker, statusMessage = '') {
     input.disabled = uploading || slots === 0;
     const hasInvalid = queue.some(item => item.invalid);
     $('[data-action="remove-invalid-attachments"]', picker).hidden = uploading || !hasInvalid;
+    $('[data-action="clear-attachment-queue"]', picker).hidden = uploading || queue.length < 2;
+    $('[data-action="undo-clear-attachment-queue"]', picker).hidden = uploading || !clearedAttachmentQueues.has(picker);
     if (hasInvalid) input.setAttribute('aria-invalid', 'true');
     else input.removeAttribute('aria-invalid');
     if (!uploading) {
@@ -3282,6 +3287,7 @@ function addPostAttachments(input, files) {
         feedback.textContent = tr('ui.attachment.selection_limit', {count: Math.max(0, Number(picker.dataset.slots) - queue.length)});
         return;
     }
+    clearedAttachmentQueues.delete(picker);
     for (const file of files) {
         const extension = file.name.match(/\.[^.]+$/)?.[0].toLowerCase();
         let invalid = '';
@@ -3355,12 +3361,35 @@ async function loadQueuedImagePreview(details) {
     }
 }
 
-function clearPostAttachments(input) {
+function clearPostAttachments(input, remember = false) {
     const picker = input.closest('.wx-attachment-picker');
-    postAttachmentQueue(picker).length = 0;
+    const queue = postAttachmentQueue(picker);
+    if (remember && queue.length) clearedAttachmentQueues.set(picker, [...queue]);
+    else clearedAttachmentQueues.delete(picker);
+    queue.length = 0;
     input.value = '';
     $('[data-attachment-error]', picker).textContent = '';
     renderPostAttachmentQueue(picker);
+}
+
+function clearOrRestoreAttachmentQueue(button, undo) {
+    const picker = button.closest('.wx-attachment-picker');
+    const input = $('[data-post-attachment]', picker);
+    if (picker.dataset.uploading === '1' || input.form.dataset.busy === '1') return;
+    const queue = undo ? clearedAttachmentQueues.get(picker) : postAttachmentQueue(picker);
+    if (!queue?.length) return;
+
+    const files = counted(queue.length, 'files');
+    if (undo) {
+        clearedAttachmentQueues.delete(picker);
+        postAttachmentQueues.set(picker, queue);
+        $('[data-attachment-error]', picker).textContent = '';
+        renderPostAttachmentQueue(picker);
+    } else {
+        clearPostAttachments(input, true);
+    }
+    input.focus();
+    $('[data-attachment-queue-feedback]', picker).textContent = tr(undo ? 'ui.attachment.queue_restored' : 'ui.attachment.queue_cleared', {files});
 }
 
 function validatePostAttachmentQueue(picker) {
@@ -4089,6 +4118,8 @@ case 'attach-post':attachmentModal(id);break;
 case 'preview-attachment':previewAttachment(button);break;
 case 'prioritize-post-attachment':prioritizePostAttachment(button);break;
 case 'remove-invalid-attachments':removeInvalidAttachments(button);break;
+case 'clear-attachment-queue':clearOrRestoreAttachmentQueue(button, false);break;
+case 'undo-clear-attachment-queue':clearOrRestoreAttachmentQueue(button, true);break;
 case 'remove-post-attachment': {
     const picker = button.closest('.wx-attachment-picker');
     const queue = postAttachmentQueue(picker);
@@ -4237,7 +4268,7 @@ document.addEventListener('click', async event => {
         'change-password', 'close-dialog', 'close-on-nav', 'new-topic', 'discard-draft', 'overwrite-draft',
         'quick-search', 'thread-post-search', 'thread-post-search-clear', 'thread-post-search-author', 'thread-post-search-result', 'thread-attachments', 'thread-attachment-post',
         'sort', 'page', 'post-jump', 'quote', 'edit-post', 'attach-post', 'preview-attachment',
-        'remove-post-attachment', 'prioritize-post-attachment', 'remove-invalid-attachments',
+        'remove-post-attachment', 'prioritize-post-attachment', 'remove-invalid-attachments', 'clear-attachment-queue', 'undo-clear-attachment-queue',
         'delete-post', 'delete-thread', 'delete-shout', 'format', 'editor-preview', 'editor-preview-section',
         'copy-code', 'wrap-code', 'message-reply', 'mailbox-conversation', 'admin-tab', 'ban-user', 'group-delete',
         'new-category', 'edit-category', 'category-visibility',
