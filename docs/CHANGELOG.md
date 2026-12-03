@@ -38,6 +38,7 @@
 - Download an AI topic review with its recommendation, reasoning and direct links to the source posts.
 - Download an AI answer with the original question, selected category and links to cited discussions.
 - Keep the previous AI answer available to copy or download while asking another question and after a temporary failure.
+- Keep the previous AI briefing available while generating a new one and after a temporary failure.
 
 ## 0.1.0-beta.3 — 2026-12-01
 
